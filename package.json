@@ -1,0 +1,16 @@
+{
+  "name": "electrofix",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ELECTROFIX — Professional Electronics Repair & Engineering Academy (bilingual static PWA)",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check script.js && node --check service-worker.js",
+    "lint": "find . -maxdepth 3 -name '*.js' -not -path './node_modules/*' -exec node --check {} +"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

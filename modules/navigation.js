@@ -1,0 +1,106 @@
+/* ELECTROFIX — Single Hash Router & Responsive Navigation Controller */
+import { NAV_GROUPS } from '../data/categories.js';
+import { t, escapeHtml } from './utils.js';
+
+let routeHandler = null;
+let initialized = false;
+
+export function parseHash() {
+  const raw = (window.location.hash || '#dashboard').replace(/^#\/?/, '').trim();
+  if (!raw) return { route: 'dashboard', param: null };
+  const [routePart, ...rest] = raw.split('/');
+  const [route, queryStr] = routePart.split('?');
+  const params = new URLSearchParams(queryStr || '');
+  return {
+    route: route || 'dashboard',
+    param: rest.length ? decodeURIComponent(rest.join('/')) : (params.get('id') || null),
+    query: params.get('q') || ''
+  };
+}
+
+export function navigateTo(route, param = null) {
+  const target = param ? `#${route}/${encodeURIComponent(param)}` : `#${route}`;
+  if (window.location.hash === target) {
+    if (routeHandler) routeHandler(parseHash());
+  } else {
+    window.location.hash = target;
+  }
+  closeMobileSidebar();
+}
+
+export function renderSidebarNav(lang, counts = {}) {
+  const nav = document.getElementById('sidebar-nav');
+  if (!nav) return;
+  const current = parseHash().route;
+  nav.innerHTML = NAV_GROUPS.map((group) => `
+    <div class="nav-group">
+      <div class="nav-group-label">${escapeHtml(t(group.label, lang))}</div>
+      <div class="nav-group-list">
+        ${group.items.map((item) => {
+          const cnt = counts[item.id];
+          return `
+            <a href="#${item.route}" class="sidenav-link ${current === item.route ? 'is-active' : ''}" data-route="${item.route}">
+              <span>${escapeHtml(t(item.label, lang))}</span>
+              ${cnt !== undefined ? `<span class="sidenav-count">${cnt}</span>` : ''}
+            </a>`;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+export function highlightActiveLinks(route) {
+  document.querySelectorAll('[data-route]').forEach((el) => {
+    const isMatch = el.getAttribute('data-route') === route;
+    if (el.classList.contains('topnav-link') || el.classList.contains('sidenav-link')) {
+      el.classList.toggle('is-active', isMatch);
+    }
+  });
+}
+
+export function openMobileSidebar() {
+  const sb = document.getElementById('sidebar');
+  const bd = document.getElementById('sidebar-backdrop');
+  const btn = document.getElementById('mobile-menu-btn');
+  if (sb) sb.classList.add('is-open');
+  if (bd) bd.hidden = false;
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+}
+
+export function closeMobileSidebar() {
+  const sb = document.getElementById('sidebar');
+  const bd = document.getElementById('sidebar-backdrop');
+  const btn = document.getElementById('mobile-menu-btn');
+  if (sb) sb.classList.remove('is-open');
+  if (bd) bd.hidden = true;
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+export function initNavigation(onRoute) {
+  routeHandler = onRoute;
+  if (initialized) return;
+  initialized = true;
+
+  window.addEventListener('hashchange', () => {
+    const parsed = parseHash();
+    highlightActiveLinks(parsed.route);
+    closeMobileSidebar();
+    if (routeHandler) routeHandler(parsed);
+    const main = document.getElementById('main-view');
+    if (main) main.scrollTop = 0;
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  });
+
+  document.getElementById('mobile-menu-btn')?.addEventListener('click', () => {
+    const sb = document.getElementById('sidebar');
+    if (sb?.classList.contains('is-open')) closeMobileSidebar();
+    else openMobileSidebar();
+  });
+
+  document.getElementById('sidebar-backdrop')?.addEventListener('click', closeMobileSidebar);
+
+  // Close mobile drawer when selecting a nav link
+  document.getElementById('sidebar')?.addEventListener('click', (e) => {
+    if (e.target.closest('a[data-route]')) closeMobileSidebar();
+  });
+}
