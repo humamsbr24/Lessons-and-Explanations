@@ -2,7 +2,7 @@
 import { idbGetAll, idbDelete } from './storage.js';
 import { getPageBookmarks, deletePageBookmark } from './reading-progress.js';
 import { getAllDocuments, toggleDocumentFavorite } from './document-manager.js';
-import { escapeHtml, showToast, t } from './utils.js';
+import { escapeHtml, showToast, t, sanitizeRoute } from './utils.js';
 
 export async function renderBookmarks(container, { lang }) {
   const ar = lang === 'ar';
@@ -30,7 +30,7 @@ export async function renderBookmarks(container, { lang }) {
             ${favDocs.map((d) => `
               <div class="list-row">
                 <a href="#library/doc/${encodeURIComponent(d.id)}" class="list-row-main" style="flex:1;">
-                  <span class="meta-line">${d.type.toUpperCase()} · <span class="mono">${d.pageCount} ${ar ? 'صفحة' : 'pages'}</span></span>
+                  <span class="meta-line">${escapeHtml((d.type || 'pdf').toUpperCase())} · <span class="mono">${d.pageCount} ${ar ? 'صفحة' : 'pages'}</span></span>
                   <span class="list-row-title">${escapeHtml(t(d.title, lang))}</span>
                 </a>
                 <button type="button" class="btn btn-danger btn-sm" data-unfav-doc="${escapeHtml(d.id)}">${ar ? 'إزالة' : 'Remove'}</button>
@@ -46,7 +46,7 @@ export async function renderBookmarks(container, { lang }) {
           <div class="list-rows">
             ${pageMarks.map((m) => `
               <div class="list-row">
-                <a href="${escapeHtml(m.route)}" class="list-row-main" style="flex:1;">
+                <a href="${escapeHtml(sanitizeRoute(m.route, '#library'))}" class="list-row-main" style="flex:1;">
                   <span class="meta-line"><span class="mono">${ar ? `صفحة ${m.page}` : `Page ${m.page}`}</span> · ${escapeHtml(lang === 'ar' ? (m.docTitleAr || m.docTitleEn) : (m.docTitleEn || m.docTitleAr))}</span>
                   <span class="list-row-title">${escapeHtml(m.label || '')}</span>
                 </a>
@@ -63,7 +63,7 @@ export async function renderBookmarks(container, { lang }) {
           <div class="list-rows">
             ${sorted.map((b) => `
               <div class="list-row">
-                <a href="${escapeHtml(b.route)}" class="list-row-main" style="flex:1;">
+                <a href="${escapeHtml(sanitizeRoute(b.route, '#bookmarks'))}" class="list-row-main" style="flex:1;">
                   <span class="meta-line">${escapeHtml(b.type)}</span>
                   <span class="list-row-title">${escapeHtml(lang === 'ar' ? (b.titleAr || b.titleEn) : (b.titleEn || b.titleAr))}</span>
                 </a>

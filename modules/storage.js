@@ -1,10 +1,12 @@
-/* ELECTROFIX — IndexedDB v2 Persistent Storage Engine
-   Stores user settings, bookmarks, notes, lesson progress, quiz results,
-   library sections, document metadata, local PDF binaries, reading progress,
-   page bookmarks, page notes, and activity logs. Never relies on a backend. */
+/* ELECTROFIX — IndexedDB v3 Persistent Storage Engine
+   Preserves all v1/v2 stores with safe forward-only schema migration.
+   Handles cross-tab versionchange & onblocked safely, guards against quota errors,
+   sanitizes imported JSON records against prototype pollution and unsafe URLs,
+   and rolls back affected stores if an import fails. */
+import { stripDangerousKeys, sanitizeRoute, sanitizeUrl } from './utils.js';
 
 const DB_NAME = 'electrofix_db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 export const STORES = [
   'settings',
   'bookmarks',
@@ -18,10 +20,15 @@ export const STORES = [
   'readingProgress',
   'pageBookmarks',
   'pageNotes',
-  'activityLog'
+  'activityLog',
+  'collections',
+  'searchHistory',
+  'flashcards',
+  'customLessons',
+  'aiHistory',
+  'highlights'
 ];
 
-// Stores included in JSON metadata backups (pdfFiles binaries are excluded from standard JSON export)
 export const BACKUP_STORES = [
   'settings',
   'bookmarks',
@@ -34,11 +41,29 @@ export const BACKUP_STORES = [
   'readingProgress',
   'pageBookmarks',
   'pageNotes',
-  'activityLog'
+  'activityLog',
+  'collections',
+  'searchHistory',
+  'flashcards',
+  'customLessons',
+  'aiHistory',
+  'highlights'
+];
+
+export const DEFAULT_DASHBOARD_LAYOUT = [
+  { id: 'hero', visible: true },
+  { id: 'kpis', visible: true },
+  { id: 'continue', visible: true },
+  { id: 'quickTools', visible: true },
+  { id: 'sections', visible: true },
+  { id: 'activity', visible: true },
+  { id: 'tracks', visible: true },
+  { id: 'safety', visible: true }
 ];
 
 let dbPromise = null;
 let useMemoryFallback = false;
+let blockedFlag = false;
 const memoryStores = Object.fromEntries(STORES.map((s) => [s, new Map()]));
 
 function openDB() {
@@ -50,31 +75,50 @@ function openDB() {
       resolve(null);
       return;
     }
+    let settled = false;
+    const finish = (db) => {
+      if (settled) return;
+      settled = true;
+      resolve(db);
+    };
     try {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = (e) => {
         const db = e.target.result;
+        // Forward-only migration: never delete or reset existing stores
         for (const store of STORES) {
           if (!db.objectStoreNames.contains(store)) {
             db.createObjectStore(store, { keyPath: 'id' });
           }
         }
       };
+      req.onblocked = () => {
+        blockedFlag = true;
+        console.warn('[ELECTROFIX] IndexedDB upgrade blocked by another open tab. Falling back temporarily.');
+        // Wait briefly before falling back so UI never hangs indefinitely
+        setTimeout(() => {
+          if (!settled) {
+            useMemoryFallback = true;
+            finish(null);
+          }
+        }, 1500);
+      };
       req.onsuccess = () => {
+        blockedFlag = false;
         const db = req.result;
         db.onversionchange = () => {
           db.close();
           dbPromise = null;
         };
-        resolve(db);
+        finish(db);
       };
       req.onerror = () => {
         useMemoryFallback = true;
-        resolve(null);
+        finish(null);
       };
     } catch {
       useMemoryFallback = true;
-      resolve(null);
+      finish(null);
     }
   });
   return dbPromise;
@@ -84,7 +128,21 @@ export function isUsingMemoryFallback() {
   return useMemoryFallback;
 }
 
+export function isDatabaseUpgradeBlocked() {
+  return blockedFlag;
+}
+
+function normalizeQuotaError(err) {
+  if (err && (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED')) {
+    const qErr = new Error('Storage quota exceeded. Remove large unused local PDFs or clear old cache.');
+    qErr.name = 'QuotaExceededError';
+    return qErr;
+  }
+  return err;
+}
+
 export async function idbGet(storeName, id) {
+  if (!STORES.includes(storeName)) return null;
   const db = await openDB();
   if (!db) return memoryStores[storeName]?.get(id) || null;
   return new Promise((resolve, reject) => {
@@ -100,6 +158,7 @@ export async function idbGet(storeName, id) {
 }
 
 export async function idbGetAll(storeName) {
+  if (!STORES.includes(storeName)) return [];
   const db = await openDB();
   if (!db) return memoryStores[storeName] ? Array.from(memoryStores[storeName].values()) : [];
   return new Promise((resolve, reject) => {
@@ -115,9 +174,10 @@ export async function idbGetAll(storeName) {
 }
 
 export async function idbPut(storeName, record) {
+  if (!STORES.includes(storeName)) throw new Error(`Unknown store: ${storeName}`);
   const db = await openDB();
   if (!db) {
-    if (memoryStores[storeName] && record && record.id !== undefined) {
+    if (memoryStores[storeName] && record && record.id !== undefined && record.id !== null) {
       memoryStores[storeName].set(record.id, record);
     }
     return record;
@@ -126,15 +186,18 @@ export async function idbPut(storeName, record) {
     try {
       const tx = db.transaction(storeName, 'readwrite');
       const req = tx.objectStore(storeName).put(record);
-      req.onsuccess = () => resolve(record);
-      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => resolve(record);
+      tx.onerror = () => reject(normalizeQuotaError(tx.error || req.error));
+      tx.onabort = () => reject(normalizeQuotaError(tx.error || req.error || new Error('IndexedDB transaction aborted')));
+      req.onerror = () => reject(normalizeQuotaError(req.error));
     } catch (err) {
-      reject(err);
+      reject(normalizeQuotaError(err));
     }
   });
 }
 
 export async function idbDelete(storeName, id) {
+  if (!STORES.includes(storeName)) return false;
   const db = await openDB();
   if (!db) {
     memoryStores[storeName]?.delete(id);
@@ -144,7 +207,8 @@ export async function idbDelete(storeName, id) {
     try {
       const tx = db.transaction(storeName, 'readwrite');
       const req = tx.objectStore(storeName).delete(id);
-      req.onsuccess = () => resolve(true);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error || req.error);
       req.onerror = () => reject(req.error);
     } catch (err) {
       reject(err);
@@ -153,6 +217,7 @@ export async function idbDelete(storeName, id) {
 }
 
 export async function idbClear(storeName) {
+  if (!STORES.includes(storeName)) return false;
   const db = await openDB();
   if (!db) {
     memoryStores[storeName]?.clear();
@@ -162,7 +227,8 @@ export async function idbClear(storeName) {
     try {
       const tx = db.transaction(storeName, 'readwrite');
       const req = tx.objectStore(storeName).clear();
-      req.onsuccess = () => resolve(true);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error || req.error);
       req.onerror = () => reject(req.error);
     } catch (err) {
       reject(err);
@@ -179,13 +245,16 @@ export async function getSettings() {
     fontScale: 1,
     sidebarCollapsed: false,
     readerComfort: 'default',
-    ...(saved || {})
+    libraryViewMode: 'grid',
+    dashboardLayout: DEFAULT_DASHBOARD_LAYOUT,
+    ...(saved && typeof saved === 'object' ? saved : {})
   };
 }
 
 export async function saveSettings(partial) {
   const current = await getSettings();
-  const next = { ...current, ...partial, id: 'prefs', updatedAt: Date.now() };
+  const safePatch = stripDangerousKeys(partial || {});
+  const next = { ...current, ...safePatch, id: 'prefs', updatedAt: Date.now() };
   await idbPut('settings', next);
   return next;
 }
@@ -204,20 +273,45 @@ export async function toggleBookmark(item) {
   await idbPut('bookmarks', {
     id: item.id,
     type: item.type,
-    route: item.route,
-    titleAr: item.titleAr,
-    titleEn: item.titleEn,
+    route: sanitizeRoute(item.route, '#dashboard'),
+    titleAr: String(item.titleAr || ''),
+    titleEn: String(item.titleEn || ''),
     createdAt: Date.now()
   });
   return true;
 }
 
+function sanitizeBackupRecord(store, raw) {
+  const clean = stripDangerousKeys(raw);
+  if (!clean || typeof clean !== 'object' || Array.isArray(clean)) return null;
+  if (typeof clean.id !== 'string' && typeof clean.id !== 'number') return null;
+  if (typeof clean.id === 'string' && !clean.id.trim()) return null;
+  if (typeof clean.route === 'string') {
+    clean.route = sanitizeRoute(clean.route, '#dashboard');
+  }
+  if ((store === 'documents' || store === 'librarySections') && typeof clean.cover === 'string') {
+    clean.cover = sanitizeUrl(clean.cover, '');
+  }
+  if (store === 'highlights' && clean.color !== undefined) {
+    const allowed = ['amber', 'cyan', 'green', 'rose'];
+    clean.color = allowed.includes(clean.color) ? clean.color : 'amber';
+  }
+  return clean;
+}
+
 export async function exportAllData(scope = 'all') {
   let targetStores = BACKUP_STORES;
-  if (scope === 'library') targetStores = ['librarySections', 'documents', 'readingProgress', 'pageBookmarks', 'pageNotes'];
-  else if (scope === 'sections') targetStores = ['librarySections'];
-  else if (scope === 'bookmarks') targetStores = ['bookmarks', 'pageBookmarks'];
-  else if (scope === 'reading') targetStores = ['readingProgress', 'pageBookmarks', 'pageNotes', 'activityLog'];
+  if (scope === 'library') {
+    targetStores = ['librarySections', 'documents', 'collections', 'readingProgress', 'pageBookmarks', 'pageNotes', 'highlights'];
+  } else if (scope === 'sections') {
+    targetStores = ['librarySections'];
+  } else if (scope === 'bookmarks') {
+    targetStores = ['bookmarks', 'pageBookmarks', 'highlights'];
+  } else if (scope === 'reading') {
+    targetStores = ['readingProgress', 'pageBookmarks', 'pageNotes', 'highlights', 'activityLog'];
+  } else if (scope === 'learning') {
+    targetStores = ['progress', 'quizResults', 'flashcards', 'customLessons'];
+  }
 
   const payload = {
     app: 'ELECTROFIX',
@@ -235,68 +329,108 @@ export async function exportAllData(scope = 'all') {
 export function validateBackupPayload(payload) {
   const errors = [];
   const summary = {};
-  if (!payload || typeof payload !== 'object') {
-    return { valid: false, errors: ['File is not a valid JSON object'], summary, totalRecords: 0 };
+  const duplicates = {};
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { valid: false, errors: ['File is not a valid JSON object'], summary, duplicates, totalRecords: 0 };
   }
   if (payload.app !== 'ELECTROFIX') {
     errors.push('Not an ELECTROFIX backup file (missing app signature).');
   }
-  if (!payload.data || typeof payload.data !== 'object') {
+  if (!payload.data || typeof payload.data !== 'object' || Array.isArray(payload.data)) {
     errors.push('Missing data payload object.');
-  } else {
-    let total = 0;
-    for (const [store, rows] of Object.entries(payload.data)) {
-      if (!BACKUP_STORES.includes(store)) continue;
-      if (!Array.isArray(rows)) {
-        errors.push(`Store "${store}" must be an array.`);
-        continue;
-      }
-      const validRows = rows.filter((r) => r && typeof r === 'object' && r.id !== undefined && r.id !== null);
-      if (validRows.length !== rows.length) {
-        errors.push(`Store "${store}" contains ${rows.length - validRows.length} invalid record(s) without id.`);
-      }
-      summary[store] = validRows.length;
-      total += validRows.length;
-    }
-    return {
-      valid: errors.length === 0,
-      errors,
-      summary,
-      totalRecords: total,
-      schemaVersion: payload.schemaVersion || 1,
-      scope: payload.scope || 'all',
-      exportedAt: payload.exportedAt || null
-    };
+    return { valid: false, errors, summary, duplicates, totalRecords: 0 };
   }
-  return { valid: false, errors, summary, totalRecords: 0 };
+
+  let total = 0;
+  for (const [store, rows] of Object.entries(payload.data)) {
+    if (!BACKUP_STORES.includes(store)) continue;
+    if (!Array.isArray(rows)) {
+      errors.push(`Store "${store}" must be an array.`);
+      continue;
+    }
+    const seen = new Set();
+    let dupCount = 0;
+    let validCount = 0;
+    for (const r of rows) {
+      const sanitized = sanitizeBackupRecord(store, r);
+      if (sanitized) {
+        if (seen.has(sanitized.id)) dupCount++;
+        else {
+          seen.add(sanitized.id);
+          validCount++;
+        }
+      }
+    }
+    if (validCount + dupCount !== rows.length) {
+      errors.push(`Store "${store}" contains ${rows.length - (validCount + dupCount)} invalid record(s) without valid id.`);
+    }
+    if (dupCount) duplicates[store] = dupCount;
+    summary[store] = validCount;
+    total += validCount;
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    summary,
+    duplicates,
+    totalRecords: total,
+    schemaVersion: payload.schemaVersion || 1,
+    scope: payload.scope || 'all',
+    exportedAt: payload.exportedAt || null
+  };
 }
 
 export async function importAllData(payload, mode = 'merge') {
+  const safeMode = mode === 'replace' ? 'replace' : 'merge';
   const check = validateBackupPayload(payload);
   if (!check.valid) {
     throw new Error(check.errors.join(' | ') || 'Invalid ELECTROFIX backup file format');
   }
-  const report = { mode, imported: {}, skipped: {} };
+
+  // Snapshot affected stores for safe rollback if any write fails
+  const snapshots = {};
   for (const store of BACKUP_STORES) {
-    const rows = payload.data[store];
-    if (!Array.isArray(rows)) continue;
-    if (mode === 'replace') {
-      await idbClear(store);
+    if (Array.isArray(payload.data[store])) {
+      snapshots[store] = await idbGetAll(store);
     }
-    let ok = 0;
-    let skip = 0;
-    for (const row of rows) {
-      if (row && typeof row === 'object' && row.id !== undefined && row.id !== null) {
-        await idbPut(store, row);
-        ok++;
-      } else {
-        skip++;
-      }
-    }
-    report.imported[store] = ok;
-    if (skip) report.skipped[store] = skip;
   }
-  return report;
+
+  const report = { mode: safeMode, imported: {}, skipped: {}, duplicates: check.duplicates };
+  try {
+    for (const store of BACKUP_STORES) {
+      const rows = payload.data[store];
+      if (!Array.isArray(rows)) continue;
+      if (safeMode === 'replace') {
+        await idbClear(store);
+      }
+      const seen = new Set();
+      let ok = 0;
+      let skip = 0;
+      for (const rawRow of rows) {
+        const cleanRow = sanitizeBackupRecord(store, rawRow);
+        if (cleanRow && !seen.has(cleanRow.id)) {
+          seen.add(cleanRow.id);
+          await idbPut(store, cleanRow);
+          ok++;
+        } else {
+          skip++;
+        }
+      }
+      report.imported[store] = ok;
+      if (skip) report.skipped[store] = skip;
+    }
+    return report;
+  } catch (err) {
+    // Roll back to pre-import snapshot on failure
+    for (const [store, oldRows] of Object.entries(snapshots)) {
+      try {
+        await idbClear(store);
+        for (const r of oldRows) await idbPut(store, r);
+      } catch { /* best-effort rollback */ }
+    }
+    throw normalizeQuotaError(err);
+  }
 }
 
 export async function getStorageSummary() {
@@ -306,7 +440,7 @@ export async function getStorageSummary() {
     summary[store] = rows.length;
   }
   let quota = null;
-  if (navigator.storage && navigator.storage.estimate) {
+  if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.estimate) {
     try {
       const est = await navigator.storage.estimate();
       quota = {
@@ -318,7 +452,7 @@ export async function getStorageSummary() {
       quota = null;
     }
   }
-  return { counts: summary, quota, memoryFallback: useMemoryFallback };
+  return { counts: summary, quota, memoryFallback: useMemoryFallback, upgradeBlocked: blockedFlag, schemaVersion: DB_VERSION };
 }
 
 export async function initStorage() {

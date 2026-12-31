@@ -26,12 +26,15 @@ export const NAV_GROUPS = [
   },
   {
     id: 'practice',
-    label: { ar: 'التشخيص والتطبيق', en: 'Diagnostics & Lab' },
+    label: { ar: 'التشخيص والأدوات والتطبيق', en: 'Diagnostics, Tools & Lab' },
     items: [
       { id: 'diagnostics', route: 'diagnostics', icon: 'diagnostics', label: { ar: 'التشخيص', en: 'Diagnostics' } },
+      { id: 'tools-center', route: 'tools-center', icon: 'wrench', label: { ar: 'مركز الأدوات التقنية', en: 'Tools Center' } },
       { id: 'calculators', route: 'calculators', icon: 'calculators', label: { ar: 'الحاسبات', en: 'Calculators' } },
       { id: 'lab', route: 'lab', icon: 'lab', label: { ar: 'المختبر', en: 'Interactive Lab' } },
       { id: 'schematics', route: 'schematics', icon: 'schematics', label: { ar: 'المخططات', en: 'Schematics' } },
+      { id: 'learning', route: 'learning', icon: 'flashcards', label: { ar: 'مركز التعلّم', en: 'Learning Center' } },
+      { id: 'ai-center', route: 'ai-center', icon: 'brain', label: { ar: 'الذكاء المحلي', en: 'Local AI Center' } },
       { id: 'glossary', route: 'glossary', icon: 'glossary', label: { ar: 'القاموس التقني', en: 'Glossary' } }
     ]
   },

@@ -4,6 +4,7 @@
    Never claims to modify GitHub repository files directly from the browser. */
 import { SECTIONS as BUILT_IN_SECTIONS } from '../data/library-sections.js';
 import { idbGet, idbGetAll, idbPut, idbDelete } from './storage.js';
+import { sanitizeUrl, stripDangerousKeys } from './utils.js';
 
 export const BUILT_IN_SECTION_DEFAULTS = {
   electronics: {
@@ -96,7 +97,7 @@ export async function getAllSections({ includeHidden = true, includeDeleted = fa
       title: ov?.title || sec.title,
       description: ov?.description || def.description || { ar: '', en: '' },
       icon: ov?.icon || def.icon || 'folder',
-      cover: ov?.cover !== undefined ? ov.cover : (def.cover || ''),
+      cover: ov?.cover !== undefined ? sanitizeUrl(ov.cover, '') : sanitizeUrl(def.cover || '', ''),
       category: ov?.category || def.category || 'general',
       parentId: ov?.parentId || null,
       order: typeof ov?.order === 'number' ? ov.order : idx * 10,
@@ -115,11 +116,12 @@ export async function getAllSections({ includeHidden = true, includeDeleted = fa
   for (const custom of map.values()) {
     if (custom.deleted && !includeDeleted) continue;
     const merged = {
+      ...custom,
       isBuiltIn: false,
-      title: custom.title || { ar: 'قسم جديد', en: 'New Section' },
-      description: custom.description || { ar: '', en: '' },
+      title: (custom.title && typeof custom.title === 'object') ? custom.title : { ar: 'قسم جديد', en: 'New Section' },
+      description: (custom.description && typeof custom.description === 'object') ? custom.description : { ar: '', en: '' },
       icon: custom.icon || 'folder',
-      cover: custom.cover || '',
+      cover: sanitizeUrl(custom.cover || '', ''),
       category: custom.category || 'general',
       parentId: custom.parentId || null,
       order: typeof custom.order === 'number' ? custom.order : extraOrder++,
@@ -127,8 +129,7 @@ export async function getAllSections({ includeHidden = true, includeDeleted = fa
       favorite: !!custom.favorite,
       deleted: !!custom.deleted,
       updatedAt: custom.updatedAt || new Date().toISOString().slice(0, 10),
-      pages: [],
-      ...custom
+      pages: []
     };
     if (includeHidden || !merged.hidden) result.push(merged);
   }
@@ -161,7 +162,7 @@ export async function saveSection(data) {
       en: String(data.descEn ?? data.description?.en ?? existing?.description?.en ?? def.description?.en ?? '').trim()
     },
     icon: data.icon ?? existing?.icon ?? def.icon ?? 'folder',
-    cover: data.cover !== undefined ? String(data.cover).trim() : (existing?.cover ?? def.cover ?? ''),
+    cover: data.cover !== undefined ? sanitizeUrl(data.cover, '') : sanitizeUrl(existing?.cover ?? def.cover ?? '', ''),
     category: data.category ?? existing?.category ?? def.category ?? 'general',
     parentId: data.parentId !== undefined ? (data.parentId || null) : (existing?.parentId || null),
     order: typeof data.order === 'number' ? data.order : (existing?.order ?? (isNew ? Date.now() : 0)),
@@ -170,6 +171,23 @@ export async function saveSection(data) {
     deleted: false,
     updatedAt: new Date().toISOString().slice(0, 10)
   };
+  // Prevent self-referencing or cyclic parentId hierarchies
+  if (record.parentId === id) {
+    record.parentId = null;
+  } else if (record.parentId) {
+    const allForCycle = await getAllSections({ includeHidden: true, includeDeleted: false });
+    const byId = new Map(allForCycle.map((s) => [s.id, s]));
+    const visited = new Set([id]);
+    let cur = record.parentId;
+    while (cur) {
+      if (visited.has(cur)) {
+        record.parentId = null;
+        break;
+      }
+      visited.add(cur);
+      cur = byId.get(cur)?.parentId || null;
+    }
+  }
   if (!record.title.ar && !record.title.en) {
     throw new Error('Section title is required');
   }
@@ -288,8 +306,9 @@ export async function importSectionsJson(payload, mode = 'merge') {
     }
   }
   let imported = 0;
-  for (const item of list) {
-    if (!item || (!item.title?.ar && !item.title?.en && !item.titleAr && !item.titleEn)) continue;
+  for (const rawItem of list) {
+    const item = stripDangerousKeys(rawItem);
+    if (!item || typeof item !== 'object' || (!item.title?.ar && !item.title?.en && !item.titleAr && !item.titleEn)) continue;
     await saveSection(item);
     imported++;
   }

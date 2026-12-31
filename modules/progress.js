@@ -49,7 +49,7 @@ export async function renderProgress(container, { lang }) {
                   <div class="meta-line">
                     <span class="mono">${r.lastPage} / ${r.totalPages} (${r.percent}%)</span>
                     <span class="sep">·</span>
-                    <span class="mono">${new Date(r.lastOpenedAt || r.updatedAt).toLocaleDateString()}</span>
+                    <span class="mono">${(r.lastOpenedAt || r.updatedAt) ? new Date(r.lastOpenedAt || r.updatedAt).toLocaleDateString() : '—'}</span>
                   </div>
                   <div class="progress-track" style="margin-top:4px;"><div class="progress-fill" style="width:${r.percent}%"></div></div>
                 </a>
@@ -82,15 +82,20 @@ export async function renderProgress(container, { lang }) {
           <h2 class="section-title">${ar ? 'أحدث نتائج الاختبارات' : 'Recent Quiz Attempts'}</h2>
           ${sortedQuizzes.length ? `
             <div class="list-rows">
-              ${sortedQuizzes.slice(0, 8).map((q) => `
-                <a href="#academy/${escapeHtml(q.lessonId)}" class="list-row">
+              ${sortedQuizzes.slice(0, 8).map((q) => {
+                const qTitle = lang === 'ar' ? (q.titleAr || q.titleEn || q.lessonId || 'Quiz') : (q.titleEn || q.titleAr || q.lessonId || 'Quiz');
+                const qDate = q.createdAt || q.updatedAt;
+                const qHref = q.isCustom ? '#learning' : `#academy/${encodeURIComponent(q.lessonId || '')}`;
+                const qScore = q.correct !== undefined ? q.correct : (q.score > q.total ? Math.round((q.score / 100) * (q.total || 1)) : (q.score ?? 0));
+                return `
+                <a href="${qHref}" class="list-row">
                   <div class="list-row-main">
-                    <span class="list-row-title">${escapeHtml(lang === 'ar' ? q.titleAr : q.titleEn)}</span>
-                    <span class="list-row-sub mono">${new Date(q.createdAt).toLocaleDateString()}</span>
+                    <span class="list-row-title">${escapeHtml(qTitle)}</span>
+                    <span class="list-row-sub mono">${qDate ? new Date(qDate).toLocaleDateString() : '—'}</span>
                   </div>
-                  <span class="mono" style="font-weight:700;color:var(--accent);">${q.score} / ${q.total}</span>
-                </a>
-              `).join('')}
+                  <span class="mono" style="font-weight:700;color:var(--accent);">${qScore} / ${q.total || 1}</span>
+                </a>`;
+              }).join('')}
             </div>
           ` : `<p class="card-desc">${ar ? 'لم تُجرَ أي اختبارات بعد.' : 'No quizzes completed yet.'}</p>`}
         </section>

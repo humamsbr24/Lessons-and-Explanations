@@ -12,6 +12,7 @@ import {
 } from './storage.js';
 
 let deferredInstallPrompt = null;
+let lastImportReport = null;
 
 export function captureInstallPrompt() {
   const installBtn = document.getElementById('pwa-install-btn');
@@ -197,29 +198,33 @@ export async function renderSettings(container, ctx) {
       <section class="panel stack-sm">
         <h2 class="section-title">${ar ? 'النسخ الاحتياطي والاستعادة (مع التحقق المسبق)' : 'Backup & Restore (Validated)'}</h2>
         <div class="result-grid">
-          <div class="result-box"><span class="result-label">${ar ? 'الأقسام المخصصة' : 'Section Overrides'}</span><span class="result-value">${summary.counts.librarySections || 0}</span></div>
-          <div class="result-box"><span class="result-label">${ar ? 'الوثائق / PDF' : 'Docs / PDFs'}</span><span class="result-value">${summary.counts.documents || 0}</span></div>
-          <div class="result-box"><span class="result-label">${ar ? 'المفضلة والإشارات' : 'Bookmarks & Marks'}</span><span class="result-value">${(summary.counts.bookmarks || 0) + (summary.counts.pageBookmarks || 0)}</span></div>
+          <div class="result-box"><span class="result-label">${ar ? 'الأقسام / المجموعات' : 'Sections / Collections'}</span><span class="result-value">${(summary.counts.librarySections || 0) + (summary.counts.collections || 0)}</span></div>
+          <div class="result-box"><span class="result-label">${ar ? 'الوثائق / PDF' : 'Docs / PDFs'}</span><span class="result-value">${summary.counts.documents || 0} / ${summary.counts.pdfFiles || 0}</span></div>
+          <div class="result-box"><span class="result-label">${ar ? 'الإشارات والتظليل' : 'Marks & Quotes'}</span><span class="result-value">${(summary.counts.bookmarks || 0) + (summary.counts.pageBookmarks || 0) + (summary.counts.highlights || 0)}</span></div>
           <div class="result-box"><span class="result-label">${ar ? 'الملاحظات' : 'Notes'}</span><span class="result-value">${(summary.counts.notes || 0) + (summary.counts.pageNotes || 0)}</span></div>
           <div class="result-box"><span class="result-label">${ar ? 'سجل القراءة' : 'Reading Progress'}</span><span class="result-value">${summary.counts.readingProgress || 0}</span></div>
-          <div class="result-box"><span class="result-label">${ar ? 'الدروس المكتملة' : 'Completed Lessons'}</span><span class="result-value">${summary.counts.progress || 0}</span></div>
+          <div class="result-box"><span class="result-label">${ar ? 'البطاقات والدروس' : 'Cards & Lessons'}</span><span class="result-value">${(summary.counts.flashcards || 0) + (summary.counts.customLessons || 0)}</span></div>
         </div>
-        ${summary.quota ? `<p class="meta-line">${ar ? 'الاستخدام المحلي التقديري:' : 'Estimated local usage:'} <bdi class="mono">${summary.quota.usageMB} MB / ${summary.quota.quotaMB} MB</bdi></p>` : ''}
+        ${summary.quota ? `<p class="meta-line">${ar ? 'الاستخدام المحلي التقديري:' : 'Estimated local usage:'} <bdi class="mono">${summary.quota.usageMB} MB / ${summary.quota.quotaMB} MB</bdi> · IndexedDB v${summary.schemaVersion || 3}</p>` : ''}
+        ${summary.upgradeBlocked ? `<div class="notice notice-warn"><span>${ar ? 'يوجد تبويب آخر مفتوح يستخدم إصداراً أقدم من قاعدة البيانات — أغلق التبويبات الأخرى وأعد تحميل الصفحة.' : 'Another open tab is holding an older database version — close other tabs and reload.'}</span></div>` : ''}
         <p class="card-desc">${ar
-          ? 'ملاحظة مهمة: تصدير JSON يشمل بيانات الأقسام، المفضلة، الملاحظات، وفهارس القراءة. ملفات PDF الثنائية الكبيرة تبقى داخل IndexedDB على هذا الجهاز ويمكن تحميل كل ملف منها بشكل مستقل من المكتبة.'
-          : 'Note: JSON backups include section definitions, metadata, bookmarks, notes, and reading logs. Binary PDF files remain in local IndexedDB and can be downloaded individually.'}</p>
+          ? 'ملاحظة مهمة: تصدير JSON يشمل بيانات الأقسام، المجموعات، المفضلة، الملاحظات، التظليلات، البطاقات، الدروس المخصصة، وفهارس القراءة. ملفات PDF الثنائية الكبيرة تبقى داخل IndexedDB على هذا الجهاز ويمكن تحميل كل ملف منها بشكل مستقل من المكتبة.'
+          : 'Note: JSON backups include sections, collections, metadata, bookmarks, notes, highlights, flashcards, custom lessons, and reading logs. Binary PDF files remain in local IndexedDB and can be downloaded individually.'}</p>
         <div class="row-wrap">
           <button type="button" class="btn btn-primary" data-export-scope="all">${ar ? 'تصدير نسخة كاملة' : 'Export Full Backup'}</button>
           <button type="button" class="btn btn-secondary btn-sm" data-export-scope="library">${ar ? 'تصدير بيانات المكتبة' : 'Export Library'}</button>
           <button type="button" class="btn btn-secondary btn-sm" data-export-scope="sections">${ar ? 'تصدير الأقسام' : 'Export Sections'}</button>
           <button type="button" class="btn btn-secondary btn-sm" data-export-scope="bookmarks">${ar ? 'تصدير المفضلة' : 'Export Bookmarks'}</button>
           <button type="button" class="btn btn-secondary btn-sm" data-export-scope="reading">${ar ? 'تصدير سجل القراءة' : 'Export Reading Log'}</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-export-scope="learning">${ar ? 'تصدير التعلّم' : 'Export Learning'}</button>
           <label class="btn btn-secondary" style="cursor:pointer;">
             <span>${ar ? 'استيراد نسخة JSON' : 'Import JSON Backup'}</span>
             <input type="file" id="input-import-backup" accept="application/json" hidden />
           </label>
         </div>
-        <div id="backup-report" class="notice notice-ok" hidden></div>
+        <div id="backup-report" class="notice notice-ok" ${lastImportReport ? '' : 'hidden'}>
+          ${lastImportReport ? `<span class="notice-title">${ar ? 'تقرير نتيجة الاستيراد' : 'Import Report'} (${escapeHtml(lastImportReport.mode)})</span><span>${escapeHtml(Object.entries(lastImportReport.imported || {}).map(([k, v]) => `${k}: ${v}`).join(' · '))}</span>` : ''}
+        </div>
       </section>
 
       <section class="panel stack-sm">
@@ -301,13 +306,14 @@ export async function renderSettings(container, ctx) {
         return;
       }
 
-      const rowsHtml = Object.entries(check.summary).map(([k, v]) => `<li><span class="mono">${escapeHtml(k)}</span>: <strong class="mono">${v}</strong></li>`).join('');
+      const rowsHtml = Object.entries(check.summary).map(([k, v]) => `<li><span class="mono">${escapeHtml(k)}</span>: <strong class="mono">${v}</strong>${check.duplicates?.[k] ? ` <span class="meta-line">(${check.duplicates[k]} ${ar ? 'مكرر سيتم تجاهله' : 'duplicates skipped'})</span>` : ''}</li>`).join('');
+      const dupTotal = Object.values(check.duplicates || {}).reduce((a, b) => a + b, 0);
       openModal(
         ar ? 'تأكيد استيراد النسخة الاحتياطية' : 'Confirm Backup Import',
         `<div class="stack-sm">
           <p class="card-desc">${ar
-            ? `تم التحقق من سلامة الملف (${check.totalRecords} سجل). اختر طريقة الاستيراد دون فقدان بياناتك الحالية إلا إذا اخترت الاستبدال الكامل:`
-            : `Backup file verified (${check.totalRecords} records). Choose Merge to keep existing records, or Replace to overwrite matching stores:`}</p>
+            ? `تم التحقق من سلامة الملف (${check.totalRecords} سجل${dupTotal ? ` · ${dupTotal} مكرر` : ''}). اختر طريقة الاستيراد دون فقدان بياناتك الحالية إلا إذا اخترت الاستبدال الكامل:`
+            : `Backup file verified (${check.totalRecords} records${dupTotal ? ` · ${dupTotal} duplicates` : ''}). Choose Merge to keep existing records, or Replace to overwrite matching stores:`}</p>
           <ul class="prose-list">${rowsHtml}</ul>
           <div class="row-wrap" style="justify-content:flex-end;">
             <button type="button" class="btn btn-ghost" id="bk-cancel">${ar ? 'إلغاء' : 'Cancel'}</button>
@@ -317,17 +323,17 @@ export async function renderSettings(container, ctx) {
         </div>`,
         (mr, close) => {
           const runImport = async (mode) => {
-            const report = await importAllData(payload, mode);
-            close();
-            const next = await getSettings();
-            onPrefsChange(next);
-            const reportEl = container.querySelector('#backup-report');
-            if (reportEl) {
-              const summaryText = Object.entries(report.imported).map(([k, v]) => `${k}: ${v}`).join(' · ');
-              reportEl.hidden = false;
-              reportEl.innerHTML = `<span class="notice-title">${ar ? 'تقرير نتيجة الاستيراد' : 'Import Report'} (${mode})</span><span>${escapeHtml(summaryText)}</span>`;
+            try {
+              const report = await importAllData(payload, mode);
+              lastImportReport = report;
+              close();
+              const next = await getSettings();
+              onPrefsChange(next);
+              showToast(ar ? 'اكتمل استيراد النسخة الاحتياطية.' : 'Backup import completed.', 'ok');
+            } catch (err) {
+              close();
+              showToast(String(err?.message || err), 'error');
             }
-            showToast(ar ? 'اكتمل استيراد النسخة الاحتياطية.' : 'Backup import completed.', 'ok');
           };
           mr.querySelector('#bk-cancel')?.addEventListener('click', close);
           mr.querySelector('#bk-merge')?.addEventListener('click', () => runImport('merge'));

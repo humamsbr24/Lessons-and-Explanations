@@ -1,5 +1,5 @@
 /* ELECTROFIX Offline-First Service Worker (GitHub Pages compatible relative paths) */
-const CORE_CACHE = 'electrofix-core-v6';
+const CORE_CACHE = 'electrofix-core-v10';
 const MEDIA_CACHE = 'electrofix-media-v4';
 const FONT_CACHE = 'electrofix-fonts-v1';
 const VENDOR_CACHE = 'electrofix-vendor-v1';
@@ -55,7 +55,10 @@ const CORE_ASSETS = [
   './modules/glossary.js',
   './modules/bookmarks.js',
   './modules/notes.js',
-  './modules/progress.js'
+  './modules/progress.js',
+  './modules/tools-center.js',
+  './modules/learning-center.js',
+  './modules/ai-center.js'
 ];
 
 const VENDOR_ASSETS = [
@@ -93,9 +96,28 @@ const MEDIA_PACK_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     Promise.all([
-      caches.open(CORE_CACHE).then((cache) => Promise.allSettled(CORE_ASSETS.map((url) => cache.add(url)))),
-      caches.open(VENDOR_CACHE).then((cache) => Promise.allSettled(VENDOR_ASSETS.map((url) => cache.add(url))))
-    ]).then(() => self.skipWaiting())
+      caches.open(CORE_CACHE).then((cache) =>
+        Promise.all(
+          CORE_ASSETS.map((url) =>
+            fetch(new Request(url, { cache: 'reload' })).then((res) => {
+              if (!res.ok) throw new Error(`Precache failed: ${url} (${res.status})`);
+              return cache.put(url, res);
+            })
+          )
+        )
+      ),
+      caches.open(VENDOR_CACHE).then((cache) =>
+        Promise.allSettled(
+          VENDOR_ASSETS.map((url) =>
+            fetch(new Request(url, { cache: 'reload' })).then((res) => {
+              if (res.ok) return cache.put(url, res);
+            })
+          )
+        )
+      )
+    ])
+    // Do NOT call self.skipWaiting() automatically here so active tabs never load mixed-version ES modules.
+    // Activation happens cleanly on next tab cycle or when the user clicks "Update Now" (SKIP_WAITING message).
   );
 });
 
@@ -174,37 +196,37 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // App shell & navigation: network-first with offline cache fallback
+  // App shell & navigation: network-first, strictly scoped to CORE_CACHE
   if (req.mode === 'navigate') {
     event.respondWith(
-      caches.match(req).then(async (cached) => {
+      caches.open(CORE_CACHE).then(async (cache) => {
         try {
           const fresh = await fetch(req);
           if (fresh.ok) {
-            const cache = await caches.open(CORE_CACHE);
             cache.put('./index.html', fresh.clone());
           }
           return fresh;
         } catch {
-          return cached || caches.match('./index.html');
+          return (await cache.match(req)) || (await cache.match('./index.html')) || Response.error();
         }
       })
     );
     return;
   }
 
+  // Same-origin core modules/styles/data: network-first scoped strictly to CORE_CACHE
+  // Prevents serving stale modules from lingering older cache versions while keeping offline fallback intact.
   event.respondWith(
-    caches.match(req).then(async (cached) => {
-      const networkFetch = fetch(req)
-        .then(async (res) => {
-          if (res.ok) {
-            const cache = await caches.open(CORE_CACHE);
-            cache.put(req, res.clone());
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
+    caches.open(CORE_CACHE).then(async (cache) => {
+      try {
+        const res = await fetch(req);
+        if (res.ok) {
+          cache.put(req, res.clone());
+        }
+        return res;
+      } catch {
+        return (await cache.match(req)) || Response.error();
+      }
     })
   );
 });

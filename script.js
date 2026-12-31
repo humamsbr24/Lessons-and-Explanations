@@ -10,7 +10,7 @@ import { TOOLS } from './data/tools.js';
 import { GLOSSARY } from './data/glossary.js';
 import { SCHEMATICS_CATALOG } from './data/references.js';
 
-import { validateDatasets, showToast } from './modules/utils.js';
+import { validateDatasets, showToast, escapeHtml } from './modules/utils.js';
 import { initStorage, saveSettings } from './modules/storage.js';
 import { applyPreferences, captureInstallPrompt, renderSettings } from './modules/settings.js';
 import { initNavigation, parseHash, renderSidebarNav, highlightActiveLinks, setSidebarCollapsed } from './modules/navigation.js';
@@ -29,9 +29,13 @@ import { renderBookmarks } from './modules/bookmarks.js';
 import { renderNotes } from './modules/notes.js';
 import { renderProgress } from './modules/progress.js';
 import { renderLibrary } from './modules/library.js';
+import { renderToolsCenter } from './modules/tools-center.js';
+import { renderLearningCenter } from './modules/learning-center.js';
+import { renderAiCenter } from './modules/ai-center.js';
 import { destroyActiveReader } from './modules/pdf-viewer.js';
 import { getAllSections } from './modules/library-manager.js';
 import { getAllDocuments } from './modules/document-manager.js';
+import { idbGetAll } from './modules/storage.js';
 
 let appState = {
   prefs: { lang: 'ar', theme: 'dark', fontScale: 1, sidebarCollapsed: false },
@@ -41,13 +45,17 @@ let appState = {
 async function sidebarCounts() {
   let sectionCount = 6;
   let docCount = 6;
+  let learningCount = 0;
   try {
-    const [sections, docs] = await Promise.all([
+    const [sections, docs, cards, customLessons] = await Promise.all([
       getAllSections({ includeHidden: false }),
-      getAllDocuments()
+      getAllDocuments(),
+      idbGetAll('flashcards'),
+      idbGetAll('customLessons')
     ]);
     sectionCount = sections.length;
     docCount = docs.length;
+    learningCount = cards.length + customLessons.length;
   } catch {
     // Fallback gracefully to built-in counts
   }
@@ -61,7 +69,9 @@ async function sidebarCounts() {
     glossary: GLOSSARY.length,
     schematics: SCHEMATICS_CATALOG.length,
     calculators: 23,
-    lab: 13
+    lab: 13,
+    'tools-center': 16,
+    learning: learningCount || undefined
   };
 }
 
@@ -92,10 +102,13 @@ async function renderCurrentRoute(parsed = parseHash()) {
       case 'devices': await renderDevices(root, { lang, param }); break;
       case 'tools': await renderTools(root, { lang, param }); break;
       case 'diagnostics': renderDiagnostics(root, { lang, param }); break;
+      case 'tools-center': renderToolsCenter(root, { lang, param }); break;
       case 'calculators': renderCalculators(root, { lang, param }); break;
       case 'lab': renderInteractiveLab(root, { lang, param }); break;
       case 'schematics': renderSchematics(root, { lang, param }); break;
       case 'academy': await renderAcademy(root, { lang, param }); break;
+      case 'learning': await renderLearningCenter(root, { lang, param }); break;
+      case 'ai-center': await renderAiCenter(root, { lang, param }); break;
       case 'search': await renderSearch(root, { lang, query }); break;
       case 'glossary': renderGlossary(root, { lang }); break;
       case 'bookmarks': await renderBookmarks(root, { lang }); break;
@@ -118,7 +131,7 @@ async function renderCurrentRoute(parsed = parseHash()) {
     }
   } catch (err) {
     console.error('[ELECTROFIX] Route render error:', err);
-    root.innerHTML = `<div class="notice notice-danger"><span class="notice-title">Error</span><span>${String(err?.message || err)}</span></div>`;
+    root.innerHTML = `<div class="notice notice-danger"><span class="notice-title">Error</span><span>${escapeHtml(String(err?.message || err))}</span></div>`;
   }
 }
 
@@ -132,6 +145,10 @@ function registerServiceWorker() {
 
       const promptUpdate = (worker) => {
         if (!banner || !applyBtn) return;
+        const ar = appState.prefs.lang === 'ar';
+        const txt = document.getElementById('update-banner-text');
+        if (txt) txt.textContent = ar ? 'يتوفر تحديث جديد للمنصة.' : 'A new platform update is available.';
+        applyBtn.textContent = ar ? 'تحديث الآن' : 'Update Now';
         banner.hidden = false;
         applyBtn.onclick = () => {
           worker.postMessage({ type: 'SKIP_WAITING' });
@@ -150,9 +167,10 @@ function registerServiceWorker() {
         });
       });
 
+      const hadController = !!navigator.serviceWorker.controller;
       let refreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (refreshing) return;
+        if (!hadController || refreshing) return;
         refreshing = true;
         window.location.reload();
       });

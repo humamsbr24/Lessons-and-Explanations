@@ -1,7 +1,7 @@
 /* ELECTROFIX — Personal Lab Notebook & Linked Page Notes (IndexedDB) */
 import { idbGetAll, idbPut, idbDelete } from './storage.js';
 import { getPageNotes, deletePageNote } from './reading-progress.js';
-import { escapeHtml, showToast } from './utils.js';
+import { escapeHtml, showToast, sanitizeRoute } from './utils.js';
 
 let editingId = null;
 
@@ -54,7 +54,7 @@ export async function renderNotes(container, { lang }) {
                     <h3 class="card-title">${escapeHtml(n.title)}</h3>
                     <div class="meta-line">
                       ${n.tag ? `<span>${escapeHtml(n.tag)}</span><span class="sep">·</span>` : ''}
-                      <span class="mono">${new Date(n.updatedAt || n.createdAt).toLocaleDateString()}</span>
+                      <span class="mono">${(n.updatedAt || n.createdAt) ? new Date(n.updatedAt || n.createdAt).toLocaleDateString() : '—'}</span>
                     </div>
                   </div>
                   <div class="row-wrap">
@@ -73,11 +73,11 @@ export async function renderNotes(container, { lang }) {
               <article class="panel stack-sm">
                 <div class="row-wrap" style="justify-content:space-between;align-items:flex-start;">
                   <div>
-                    <a href="${escapeHtml(pn.route)}" class="card-title" style="color:var(--accent);">${escapeHtml(lang === 'ar' ? (pn.docTitleAr || pn.docTitleEn) : (pn.docTitleEn || pn.docTitleAr))} — ${ar ? `صفحة ${pn.page}` : `Page ${pn.page}`}</a>
-                    <div class="meta-line"><span class="mono">${new Date(pn.updatedAt || pn.createdAt).toLocaleDateString()}</span></div>
+                    <a href="${escapeHtml(sanitizeRoute(pn.route, '#library'))}" class="card-title" style="color:var(--accent);">${escapeHtml(lang === 'ar' ? (pn.docTitleAr || pn.docTitleEn) : (pn.docTitleEn || pn.docTitleAr))} — ${ar ? `صفحة ${pn.page}` : `Page ${pn.page}`}</a>
+                    <div class="meta-line"><span class="mono">${(pn.updatedAt || pn.createdAt) ? new Date(pn.updatedAt || pn.createdAt).toLocaleDateString() : '—'}</span></div>
                   </div>
                   <div class="row-wrap">
-                    <a href="${escapeHtml(pn.route)}" class="btn btn-secondary btn-sm">${ar ? 'فتح الصفحة' : 'Open Page'}</a>
+                    <a href="${escapeHtml(sanitizeRoute(pn.route, '#library'))}" class="btn btn-secondary btn-sm">${ar ? 'فتح الصفحة' : 'Open Page'}</a>
                     <button type="button" class="btn btn-danger btn-sm" data-del-pnote="${escapeHtml(pn.id)}">${ar ? 'حذف' : 'Delete'}</button>
                   </div>
                 </div>
@@ -99,10 +99,14 @@ export async function renderNotes(container, { lang }) {
       return;
     }
     const now = Date.now();
-    await idbPut('notes', { id: editingId || `note-${now}`, title, tag, body, createdAt: editing?.createdAt || now, updatedAt: now });
-    editingId = null;
-    showToast(ar ? 'تم حفظ الملاحظة محلياً.' : 'Note saved locally.', 'ok');
-    renderNotes(container, { lang });
+    try {
+      await idbPut('notes', { id: editingId || `note-${now}`, title, tag, body, createdAt: editing?.createdAt || now, updatedAt: now });
+      editingId = null;
+      showToast(ar ? 'تم حفظ الملاحظة محلياً.' : 'Note saved locally.', 'ok');
+      renderNotes(container, { lang });
+    } catch (err) {
+      showToast(String(err?.message || err), 'error');
+    }
   });
 
   container.querySelector('#note-cancel-btn')?.addEventListener('click', () => {

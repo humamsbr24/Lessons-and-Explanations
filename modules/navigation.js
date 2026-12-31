@@ -1,6 +1,6 @@
 /* ELECTROFIX — Single Hash Router & Responsive Collapsible Navigation Controller */
 import { NAV_GROUPS } from '../data/categories.js';
-import { t, escapeHtml } from './utils.js';
+import { t, escapeHtml, safeDecodeURIComponent } from './utils.js';
 import { icon } from './icons.js';
 
 let routeHandler = null;
@@ -18,7 +18,7 @@ export function parseHash() {
 
   return {
     route: route || 'dashboard',
-    param: rest.length ? decodeURIComponent(rest.join('/')) : (sp.get('id') || null),
+    param: rest.length ? safeDecodeURIComponent(rest.join('/')) : (sp.get('id') || null),
     query: sp.get('q') || '',
     params: paramsObj
   };

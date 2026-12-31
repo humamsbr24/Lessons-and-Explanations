@@ -16,6 +16,50 @@ export function t(val, lang = 'ar') {
   return val[lang] ?? val.ar ?? val.en ?? '';
 }
 
+export function uid(prefix = 'id') {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function safeDecodeURIComponent(str) {
+  try {
+    return decodeURIComponent(String(str ?? ''));
+  } catch {
+    return String(str ?? '');
+  }
+}
+
+export function sanitizeUrl(raw, fallback = '') {
+  const s = String(raw ?? '').trim();
+  if (!s) return fallback;
+  if (/^\.\/[^\s"'<>]*$/.test(s) || /^\/[^\s"'<>]*$/.test(s)) return s;
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'https:' || u.protocol === 'http:') return u.href;
+  } catch { /* reject invalid */ }
+  return fallback;
+}
+
+export function sanitizeRoute(raw, fallback = '#dashboard') {
+  const s = String(raw ?? '').trim();
+  if (!s) return fallback;
+  if (s.startsWith('#') && !/[\r\n]/.test(s)) return s;
+  if (/^\.\/[^\s"'<>]*$/.test(s)) return s;
+  return fallback;
+}
+
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+export function stripDangerousKeys(value, depth = 0) {
+  if (depth > 8 || value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((item) => stripDangerousKeys(item, depth + 1));
+  const clean = {};
+  for (const key of Object.keys(value)) {
+    if (DANGEROUS_KEYS.has(key)) continue;
+    clean[key] = stripDangerousKeys(value[key], depth + 1);
+  }
+  return clean;
+}
+
 export function formatNum(value, decimals = 2) {
   if (!Number.isFinite(value)) return '—';
   if (Math.abs(value) === 0) return '0';
