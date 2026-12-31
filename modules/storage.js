@@ -328,7 +328,7 @@ export async function importAllData(payload, mode = 'merge') {
         let imported = 0;
         let skipped = 0;
         for (const row of rows) {
-          if (mode === 'merge' && target.has(row.id)) { skipped++; continue; }
+          // Match IndexedDB put() semantics: merge updates matching IDs.
           target.set(row.id, row);
           imported++;
         }
