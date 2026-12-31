@@ -53,4 +53,16 @@
 
 This is a source-repository inspection report based on files fetched from the GitHub repository at the audited ref. It is not a complete execution of the application. No claim is made here that iOS Safari, desktop PWA installation, or every user interaction has been tested.
 
-The report is intentionally placed on an isolated audit branch. The `main` branch and deployed GitHub Pages content have not been changed by this report.
+## Work completed on the isolated audit branch
+
+The following changes have since been committed to `audit/verify-v3-gap-2026-12-31`:
+
+- Added an additive IndexedDB v2→v3 upgrade path by increasing the database version and adding six stores without deleting existing stores.
+- Expanded metadata backup coverage to 18 stores, keeping `pdfFiles` binary data outside standard JSON backups.
+- Added a `learning` backup scope.
+- Reworked backup import to validate before writing, filter duplicate IDs inside the incoming payload, and use a single IndexedDB readwrite transaction across affected stores. IndexedDB transaction abort provides atomic rollback for database writes.
+- Added snapshot restoration for the in-memory fallback path.
+
+**Not yet verified:** browser execution, syntax/lint in the repository's CI environment, real v1/v2 migration with existing user data, and end-to-end import failure tests. The remaining UI modules (Tools, Learning, AI), reader enhancements, full search integration, and Service Worker v7 are still outstanding. These changes must not be described as a completed release.
+
+The report and storage changes are on an isolated audit branch. The `main` branch and deployed GitHub Pages content have not been changed.
