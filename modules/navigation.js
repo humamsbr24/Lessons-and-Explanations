@@ -1,25 +1,31 @@
-/* ELECTROFIX — Single Hash Router & Responsive Navigation Controller */
+/* ELECTROFIX — Single Hash Router & Responsive Collapsible Navigation Controller */
 import { NAV_GROUPS } from '../data/categories.js';
 import { t, escapeHtml } from './utils.js';
+import { icon } from './icons.js';
 
 let routeHandler = null;
 let initialized = false;
 
 export function parseHash() {
   const raw = (window.location.hash || '#dashboard').replace(/^#\/?/, '').trim();
-  if (!raw) return { route: 'dashboard', param: null };
-  const [routePart, ...rest] = raw.split('/');
-  const [route, queryStr] = routePart.split('?');
-  const params = new URLSearchParams(queryStr || '');
+  if (!raw) return { route: 'dashboard', param: null, query: '', params: {} };
+
+  const [pathPart, queryStr = ''] = raw.split('?');
+  const [route, ...rest] = pathPart.split('/');
+  const sp = new URLSearchParams(queryStr);
+  const paramsObj = {};
+  for (const [k, v] of sp.entries()) paramsObj[k] = v;
+
   return {
     route: route || 'dashboard',
-    param: rest.length ? decodeURIComponent(rest.join('/')) : (params.get('id') || null),
-    query: params.get('q') || ''
+    param: rest.length ? decodeURIComponent(rest.join('/')) : (sp.get('id') || null),
+    query: sp.get('q') || '',
+    params: paramsObj
   };
 }
 
 export function navigateTo(route, param = null) {
-  const target = param ? `#${route}/${encodeURIComponent(param)}` : `#${route}`;
+  const target = param ? `#${route}/${param}` : `#${route}`;
   if (window.location.hash === target) {
     if (routeHandler) routeHandler(parseHash());
   } else {
@@ -38,9 +44,13 @@ export function renderSidebarNav(lang, counts = {}) {
       <div class="nav-group-list">
         ${group.items.map((item) => {
           const cnt = counts[item.id];
+          const label = t(item.label, lang);
           return `
-            <a href="#${item.route}" class="sidenav-link ${current === item.route ? 'is-active' : ''}" data-route="${item.route}">
-              <span>${escapeHtml(t(item.label, lang))}</span>
+            <a href="#${item.route}" class="sidenav-link ${current === item.route ? 'is-active' : ''}" data-route="${item.route}" title="${escapeHtml(label)}">
+              <span class="sidenav-lead">
+                ${icon(item.icon || 'folder', 18, 'sidenav-ico')}
+                <span class="sidenav-text">${escapeHtml(label)}</span>
+              </span>
               ${cnt !== undefined ? `<span class="sidenav-count">${cnt}</span>` : ''}
             </a>`;
         }).join('')}
@@ -56,6 +66,13 @@ export function highlightActiveLinks(route) {
       el.classList.toggle('is-active', isMatch);
     }
   });
+}
+
+export function setSidebarCollapsed(collapsed) {
+  const shell = document.getElementById('app-shell');
+  const btn = document.getElementById('sidebar-collapse-btn');
+  if (shell) shell.classList.toggle('is-sidebar-collapsed', !!collapsed);
+  if (btn) btn.setAttribute('aria-pressed', String(!!collapsed));
 }
 
 export function openMobileSidebar() {
@@ -99,7 +116,6 @@ export function initNavigation(onRoute) {
 
   document.getElementById('sidebar-backdrop')?.addEventListener('click', closeMobileSidebar);
 
-  // Close mobile drawer when selecting a nav link
   document.getElementById('sidebar')?.addEventListener('click', (e) => {
     if (e.target.closest('a[data-route]')) closeMobileSidebar();
   });

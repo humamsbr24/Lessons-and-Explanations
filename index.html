@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>ELECTROFIX — Professional Electronics Repair & Engineering Academy</title>
-    <meta name="description" content="Professional Electronics Repair & Engineering Academy — Bilingual (Arabic/English) offline-first technical encyclopedia, interactive circuit lab, engineering calculators, diagnostics engine, and schematics library." />
-    <meta property="og:title" content="ELECTROFIX — Electronics Repair Academy" />
-    <meta property="og:description" content="Bilingual (Arabic/English) offline-first electronics engineering academy with interactive lab, 23 engineering calculators, troubleshooting diagnostics, and schematics." />
+    <title>ELECTROFIX — Professional Electronics Repair &amp; Digital Library</title>
+    <meta name="description" content="Professional Electronics Repair & Engineering Academy — Bilingual (Arabic/English) offline-first technical encyclopedia, Digital Library with real PDF viewer, interactive circuit lab, 23 engineering calculators, and diagnostics engine." />
+    <meta property="og:title" content="ELECTROFIX — Electronics Repair Academy & Digital Library" />
+    <meta property="og:description" content="Bilingual (Arabic/English) offline-first electronics engineering academy with Digital Library, real PDF reader, interactive lab, 23 engineering calculators, and diagnostics." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#0B111A" />
+    <meta name="theme-color" content="#090F17" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -26,7 +26,7 @@
     <a class="skip-link" href="#main-view">تخطي إلى المحتوى الرئيسي / Skip to main content</a>
 
     <div class="app-shell" id="app-shell">
-      <!-- Fixed/Sticky 3-Zone Top Bar -->
+      <!-- Clean 3-Zone Top Bar -->
       <header class="topbar" id="topbar" role="banner">
         <div class="topbar-brand-zone">
           <button type="button" class="icon-btn mobile-menu-btn" id="mobile-menu-btn" aria-label="فتح القائمة / Toggle navigation" aria-expanded="false" aria-controls="sidebar">
@@ -36,10 +36,10 @@
         </div>
 
         <nav class="topbar-nav" aria-label="التنقل الرئيسي / Primary navigation">
+          <a href="#library" class="topnav-link" data-route="library" data-i18n="nav.library">المكتبة</a>
           <a href="#academy" class="topnav-link" data-route="academy" data-i18n="nav.academy">الأكاديمية</a>
           <a href="#components" class="topnav-link" data-route="components" data-i18n="nav.components">المكونات</a>
           <a href="#lab" class="topnav-link" data-route="lab" data-i18n="nav.lab">المختبر</a>
-          <a href="#calculators" class="topnav-link" data-route="calculators" data-i18n="nav.calculators">الحاسبات</a>
           <a href="#diagnostics" class="topnav-link" data-route="diagnostics" data-i18n="nav.diagnostics">التشخيص</a>
         </nav>
 
@@ -48,7 +48,7 @@
         </div>
       </header>
 
-      <!-- Workspace Frame: Sidebar + Main Viewport -->
+      <!-- Workspace Frame: Collapsible Sidebar + Main Viewport -->
       <div class="workspace-frame">
         <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
         <aside class="sidebar" id="sidebar" aria-label="أقسام المنصة / Platform sections">
@@ -56,6 +56,9 @@
             <button type="button" class="control-chip" id="lang-toggle" aria-label="Switch language">EN</button>
             <button type="button" class="control-chip" id="theme-toggle" aria-label="Toggle theme">
               <span id="theme-toggle-label">فاتح</span>
+            </button>
+            <button type="button" class="icon-btn desktop-collapse-btn" id="sidebar-collapse-btn" title="طي/توسيع القائمة / Toggle sidebar" aria-label="طي أو توسيع القائمة الجانبية" aria-pressed="false">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
             </button>
             <button type="button" class="control-chip install-btn" id="pwa-install-btn" hidden data-i18n="action.install">تثبيت</button>
           </div>
@@ -71,9 +74,9 @@
             <div class="footer-inner">
               <span class="footer-brand">ELECTROFIX</span>
               <span class="sep" aria-hidden="true">·</span>
-              <span data-i18n="footer.copy">أكاديمية صيانة وهندسة الإلكترونيات الاحترافية — تعمل محلياً بالكامل دون اتصال</span>
+              <span data-i18n="footer.copy">أكاديمية صيانة وهندسة الإلكترونيات والمكتبة الرقمية — تعمل محلياً بالكامل دون اتصال</span>
               <span class="sep" aria-hidden="true">·</span>
-              <a href="#settings" data-route="settings" data-i18n="footer.docs">التثبيت والنشر</a>
+              <a href="#settings" data-route="settings" data-i18n="footer.docs">التثبيت والنسخ الاحتياطي</a>
             </div>
           </footer>
         </main>
@@ -86,7 +89,7 @@
     <!-- Accessible Modal Container -->
     <div id="modal-root" class="modal-root" hidden></div>
 
-    <!-- Update Banner (shown when new SW is waiting) -->
+    <!-- Update Banner (shown only when a real new SW version is waiting) -->
     <div id="update-banner" class="update-banner" hidden>
       <span id="update-banner-text">يتوفر تحديث جديد للمنصة.</span>
       <button type="button" class="btn btn-primary btn-sm" id="update-apply-btn">تحديث الآن</button>

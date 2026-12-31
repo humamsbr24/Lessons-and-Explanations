@@ -11,6 +11,7 @@
     "lint": "find . -maxdepth 3 -name '*.js' -not -path './node_modules/*' -exec node --check {} +"
   },
   "dependencies": {
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "pdfjs-dist": "^6.5.438"
   }
 }

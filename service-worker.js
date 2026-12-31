@@ -1,7 +1,8 @@
 /* ELECTROFIX Offline-First Service Worker (GitHub Pages compatible relative paths) */
-const CORE_CACHE = 'electrofix-core-v5';
+const CORE_CACHE = 'electrofix-core-v6';
 const MEDIA_CACHE = 'electrofix-media-v4';
 const FONT_CACHE = 'electrofix-fonts-v1';
+const VENDOR_CACHE = 'electrofix-vendor-v1';
 
 const CORE_ASSETS = [
   './',
@@ -15,7 +16,6 @@ const CORE_ASSETS = [
   './icons/icon-maskable-512.png',
   './data/categories.js',
   './data/library-sections.js',
-  './modules/library.js',
   './data/library/electronics.json',
   './data/library/google-microsoft.json',
   './data/library/windows.json',
@@ -31,6 +31,7 @@ const CORE_ASSETS = [
   './data/references.js',
   './data/learning-paths.js',
   './modules/utils.js',
+  './modules/icons.js',
   './modules/storage.js',
   './modules/settings.js',
   './modules/navigation.js',
@@ -43,11 +44,23 @@ const CORE_ASSETS = [
   './modules/interactive-lab.js',
   './modules/schematics.js',
   './modules/academy.js',
+  './modules/library.js',
+  './modules/library-manager.js',
+  './modules/document-manager.js',
+  './modules/library-search.js',
+  './modules/reading-progress.js',
+  './modules/thumbnails.js',
+  './modules/pdf-viewer.js',
   './modules/search.js',
   './modules/glossary.js',
   './modules/bookmarks.js',
   './modules/notes.js',
   './modules/progress.js'
+];
+
+const VENDOR_ASSETS = [
+  './vendor/pdfjs/pdf.min.mjs',
+  './vendor/pdfjs/pdf.worker.min.mjs'
 ];
 
 const MEDIA_PACK_ASSETS = [
@@ -79,14 +92,15 @@ const MEDIA_PACK_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CORE_CACHE)
-      .then((cache) => Promise.allSettled(CORE_ASSETS.map((url) => cache.add(url))))
-      .then(() => self.skipWaiting())
+    Promise.all([
+      caches.open(CORE_CACHE).then((cache) => Promise.allSettled(CORE_ASSETS.map((url) => cache.add(url)))),
+      caches.open(VENDOR_CACHE).then((cache) => Promise.allSettled(VENDOR_ASSETS.map((url) => cache.add(url))))
+    ]).then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
-  const validCaches = new Set([CORE_CACHE, MEDIA_CACHE, FONT_CACHE]);
+  const validCaches = new Set([CORE_CACHE, MEDIA_CACHE, FONT_CACHE, VENDOR_CACHE]);
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
@@ -122,10 +136,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Only intercept same-origin requests; never cache release zip archives
   if (url.origin !== self.location.origin || url.pathname.endsWith('.zip')) return;
 
-  // Media assets: cache-first with network fallback
+  // Self-hosted PDF.js vendor assets: cache-first
+  if (url.pathname.includes('/vendor/')) {
+    event.respondWith(
+      caches.open(VENDOR_CACHE).then(async (cache) => {
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        try {
+          const res = await fetch(req);
+          if (res.ok) cache.put(req, res.clone());
+          return res;
+        } catch {
+          return Response.error();
+        }
+      })
+    );
+    return;
+  }
+
+  // Media assets (including WebP library pages cached on-demand): cache-first
   if (url.pathname.includes('/assets/')) {
     event.respondWith(
       caches.open(MEDIA_CACHE).then(async (cache) => {
@@ -143,7 +174,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // App shell & navigation: cache-first with background refresh (stale-while-revalidate)
+  // App shell & navigation: network-first with offline cache fallback
   if (req.mode === 'navigate') {
     event.respondWith(
       caches.match(req).then(async (cached) => {
@@ -214,12 +245,14 @@ self.addEventListener('message', (event) => {
         const core = await caches.open(CORE_CACHE);
         const media = await caches.open(MEDIA_CACHE);
         const font = await caches.open(FONT_CACHE);
+        const vendor = await caches.open(VENDOR_CACHE);
         const coreKeys = await core.keys();
         const mediaKeys = await media.keys();
         const fontKeys = await font.keys();
+        const vendorKeys = await vendor.keys();
         if (port) {
           port.postMessage({
-            coreCount: coreKeys.length,
+            coreCount: coreKeys.length + vendorKeys.length,
             mediaCount: mediaKeys.length,
             fontCount: fontKeys.length,
             version: CORE_CACHE

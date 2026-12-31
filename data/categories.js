@@ -1,48 +1,48 @@
 /* ELECTROFIX — Single source of truth for navigation & taxonomy categories */
 
 export const NAV_GROUPS = [
-  { id: 'sections', label: { ar: 'الأقسام', en: 'Sections' }, items: [
-    { id: 'library', route: 'library', label: { ar: 'أقسام المكتبة', en: 'Library Sections' } } ] },
   {
     id: 'core',
-    label: { ar: 'الرئيسية والتعلّم', en: 'Core & Learning' },
+    label: { ar: 'الرئيسية والمكتبة', en: 'Core & Library' },
     items: [
-      { id: 'dashboard', route: 'dashboard', label: { ar: 'لوحة التحكم', en: 'Dashboard' } },
-      { id: 'academy', route: 'academy', label: { ar: 'الأكاديمية', en: 'Academy' } },
-      { id: 'fundamentals', route: 'fundamentals', label: { ar: 'الأساسيات', en: 'Fundamentals' } },
-      { id: 'search', route: 'search', label: { ar: 'البحث الموحّد', en: 'Unified Search' } }
+      { id: 'dashboard', route: 'dashboard', icon: 'dashboard', label: { ar: 'لوحة التحكم', en: 'Dashboard' } },
+      { id: 'library', route: 'library', icon: 'library', label: { ar: 'المكتبة الرقمية', en: 'Digital Library' } },
+      { id: 'sections', route: 'sections', icon: 'sections', label: { ar: 'إدارة الأقسام', en: 'Sections' } },
+      { id: 'search', route: 'search', icon: 'search', label: { ar: 'البحث الموحّد', en: 'Unified Search' } }
     ]
   },
   {
     id: 'encyclopedia',
-    label: { ar: 'الموسوعات الهندسية', en: 'Encyclopedias' },
+    label: { ar: 'الموسوعة والأكاديمية', en: 'Encyclopedia & Academy' },
     items: [
-      { id: 'components', route: 'components', label: { ar: 'موسوعة المكونات', en: 'Components' } },
-      { id: 'devices', route: 'devices', label: { ar: 'موسوعة الأجهزة', en: 'Devices' } },
-      { id: 'power', route: 'power', label: { ar: 'إلكترونيات القدرة', en: 'Power Electronics' } },
-      { id: 'batteries', route: 'batteries', label: { ar: 'البطاريات والطاقة', en: 'Batteries & Energy' } },
-      { id: 'tools', route: 'tools', label: { ar: 'الأدوات والأجهزة', en: 'Tools & Equipment' } }
+      { id: 'academy', route: 'academy', icon: 'academy', label: { ar: 'الأكاديمية', en: 'Academy' } },
+      { id: 'fundamentals', route: 'fundamentals', icon: 'book', label: { ar: 'الموسوعة الأساسية', en: 'Fundamentals' } },
+      { id: 'components', route: 'components', icon: 'components', label: { ar: 'المكونات', en: 'Components' } },
+      { id: 'devices', route: 'devices', icon: 'devices', label: { ar: 'الأجهزة', en: 'Devices' } },
+      { id: 'power', route: 'power', icon: 'power', label: { ar: 'إلكترونيات القدرة', en: 'Power Electronics' } },
+      { id: 'batteries', route: 'batteries', icon: 'battery', label: { ar: 'البطاريات والطاقة', en: 'Batteries & Energy' } },
+      { id: 'tools', route: 'tools', icon: 'tools', label: { ar: 'الأدوات والأجهزة', en: 'Tools & Equipment' } }
     ]
   },
   {
     id: 'practice',
     label: { ar: 'التشخيص والتطبيق', en: 'Diagnostics & Lab' },
     items: [
-      { id: 'diagnostics', route: 'diagnostics', label: { ar: 'مركز التشخيص', en: 'Diagnostics' } },
-      { id: 'lab', route: 'lab', label: { ar: 'المختبر التفاعلي', en: 'Interactive Lab' } },
-      { id: 'calculators', route: 'calculators', label: { ar: 'الحاسبات الهندسية', en: 'Calculators' } },
-      { id: 'schematics', route: 'schematics', label: { ar: 'مكتبة المخططات', en: 'Schematics' } },
-      { id: 'glossary', route: 'glossary', label: { ar: 'القاموس التقني', en: 'Glossary' } }
+      { id: 'diagnostics', route: 'diagnostics', icon: 'diagnostics', label: { ar: 'التشخيص', en: 'Diagnostics' } },
+      { id: 'calculators', route: 'calculators', icon: 'calculators', label: { ar: 'الحاسبات', en: 'Calculators' } },
+      { id: 'lab', route: 'lab', icon: 'lab', label: { ar: 'المختبر', en: 'Interactive Lab' } },
+      { id: 'schematics', route: 'schematics', icon: 'schematics', label: { ar: 'المخططات', en: 'Schematics' } },
+      { id: 'glossary', route: 'glossary', icon: 'glossary', label: { ar: 'القاموس التقني', en: 'Glossary' } }
     ]
   },
   {
     id: 'personal',
-    label: { ar: 'مساحة العمل', en: 'Workspace' },
+    label: { ar: 'مساحة العمل المحلية', en: 'Local Workspace' },
     items: [
-      { id: 'bookmarks', route: 'bookmarks', label: { ar: 'المفضلة', en: 'Bookmarks' } },
-      { id: 'notes', route: 'notes', label: { ar: 'الملاحظات', en: 'Notes' } },
-      { id: 'progress', route: 'progress', label: { ar: 'سجل التقدم', en: 'Progress' } },
-      { id: 'settings', route: 'settings', label: { ar: 'الإعدادات والتثبيت', en: 'Settings & PWA' } }
+      { id: 'bookmarks', route: 'bookmarks', icon: 'bookmark', label: { ar: 'المفضلة والإشارات', en: 'Bookmarks' } },
+      { id: 'notes', route: 'notes', icon: 'note', label: { ar: 'الملاحظات', en: 'Notes' } },
+      { id: 'progress', route: 'progress', icon: 'progress', label: { ar: 'سجل التقدم والقراءة', en: 'Progress' } },
+      { id: 'settings', route: 'settings', icon: 'settings', label: { ar: 'الإعدادات', en: 'Settings & PWA' } }
     ]
   }
 ];

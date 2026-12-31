@@ -1,6 +1,15 @@
-/* ELECTROFIX — Settings, Preferences, PWA Install, Offline Packs, Backup & Deployment Guide */
-import { escapeHtml, t, showToast, downloadJson, readJsonFile, openModal } from './utils.js';
-import { getSettings, saveSettings, exportAllData, importAllData, getStorageSummary, idbPut, idbGet } from './storage.js';
+/* ELECTROFIX — Settings, Preferences, PWA Install, Offline Packs, Validated Backup & GitHub Pages Guide */
+import { escapeHtml, showToast, downloadJson, readJsonFile, openModal } from './utils.js';
+import {
+  getSettings,
+  saveSettings,
+  exportAllData,
+  validateBackupPayload,
+  importAllData,
+  getStorageSummary,
+  idbPut,
+  idbGet
+} from './storage.js';
 
 let deferredInstallPrompt = null;
 
@@ -53,7 +62,7 @@ export async function triggerInstall(lang = 'ar') {
       lang === 'ar' ? 'تثبيت التطبيق على Windows / سطح المكتب' : 'Install on Windows / Desktop',
       `<ol class="prose-list">
         <li>${lang === 'ar' ? 'في Chrome أو Edge، انقر أيقونة التثبيت في شريط العنوان أو القائمة ⋮ ← تثبيت التطبيق.' : 'In Chrome or Edge, click the Install icon in the address bar or Menu → Install App.'}</li>
-        <li>${lang === 'ar' ? 'بعد التثبيت يعمل التطبيق في نافذة مستقلة مع تخزين محلي کامل.' : 'Once installed, it launches standalone with full offline caching.'}</li>
+        <li>${lang === 'ar' ? 'بعد التثبيت يعمل التطبيق في نافذة مستقلة مع تخزين محلي كامل.' : 'Once installed, it launches standalone with full offline caching.'}</li>
       </ol>`
     );
   }
@@ -67,8 +76,11 @@ export function applyPreferences(prefs) {
   html.setAttribute('data-theme', prefs.theme === 'light' ? 'light' : 'dark');
   html.style.setProperty('--base-scale', String(prefs.fontScale || 1));
 
+  const shell = document.getElementById('app-shell');
+  if (shell) shell.classList.toggle('is-sidebar-collapsed', !!prefs.sidebarCollapsed);
+
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', prefs.theme === 'light' ? '#F5F7FA' : '#0B111A');
+  if (metaTheme) metaTheme.setAttribute('content', prefs.theme === 'light' ? '#F4F6F9' : '#090F17');
 
   const langBtn = document.getElementById('lang-toggle');
   if (langBtn) langBtn.textContent = lang === 'ar' ? 'EN' : 'عربي';
@@ -80,8 +92,8 @@ export function applyPreferences(prefs) {
       : (lang === 'ar' ? 'فاتح' : 'Light');
   }
 
-  // Update static translated labels in shell
   const labels = {
+    'nav.library': { ar: 'المكتبة', en: 'Library' },
     'nav.academy': { ar: 'الأكاديمية', en: 'Academy' },
     'nav.components': { ar: 'المكونات', en: 'Components' },
     'nav.lab': { ar: 'المختبر', en: 'Lab' },
@@ -90,10 +102,10 @@ export function applyPreferences(prefs) {
     'nav.searchAction': { ar: 'بحث موحّد', en: 'Search' },
     'action.install': { ar: 'تثبيت', en: 'Install' },
     'footer.copy': {
-      ar: 'أكاديمية صيانة وهندسة الإلكترونيات الاحترافية — تعمل محلياً بالكامل دون اتصال',
-      en: 'Professional Electronics Repair & Engineering Academy — Local Offline-First'
+      ar: 'أكاديمية صيانة وهندسة الإلكترونيات والمكتبة الرقمية — تعمل محلياً بالكامل دون اتصال',
+      en: 'Electronics Repair Academy & Digital Library — Local Offline-First'
     },
-    'footer.docs': { ar: 'التثبيت والنشر', en: 'Install & Deploy' }
+    'footer.docs': { ar: 'التثبيت والنسخ الاحتياطي', en: 'Install & Backup' }
   };
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
@@ -104,7 +116,7 @@ export function applyPreferences(prefs) {
   if (conn) {
     conn.textContent = navigator.onLine
       ? (lang === 'ar' ? 'متصل — التخزين المحلي جاهز' : 'Online — Local storage ready')
-      : (lang === 'ar' ? 'وضع دون اتصال — يعمل من الذاكرة المحلية' : 'Offline Mode — Serving from local cache');
+      : (lang === 'ar' ? 'دون اتصال — الذاكرة المحلية' : 'Offline — Local cache');
     conn.classList.toggle('is-offline', !navigator.onLine);
   }
 }
@@ -124,6 +136,7 @@ function sendSwMessage(message) {
 
 export async function renderSettings(container, ctx) {
   const { lang, prefs, onPrefsChange, validation } = ctx;
+  const ar = lang === 'ar';
   const summary = await getStorageSummary();
   const packRecord = await idbGet('offlinePacks', 'media-hd');
   const cacheStats = await sendSwMessage({ type: 'GET_CACHE_STATS' });
@@ -131,32 +144,32 @@ export async function renderSettings(container, ctx) {
   container.innerHTML = `
     <div class="page-header">
       <div>
-        <h1 class="page-title">${lang === 'ar' ? 'الإعدادات والتخزين والتثبيت' : 'Settings, Offline Storage & PWA'}</h1>
-        <p class="page-subtitle">${lang === 'ar' ? 'إدارة اللغة والمظهر، النسخ الاحتياطي في IndexedDB، حزم المحتوى دون اتصال، ودليل النشر على GitHub Pages.' : 'Manage language, theme, IndexedDB backups, offline media packs, and GitHub Pages deployment.'}</p>
+        <h1 class="page-title">${ar ? 'الإعدادات والتخزين والنسخ الاحتياطي' : 'Settings, Storage & Backups'}</h1>
+        <p class="page-subtitle">${ar ? 'تحكم في اللغة والمظهر، إدارة ذاكرة IndexedDB المحلية، النسخ الاحتياطي الآمن، حزم العمل دون اتصال، والنشر على GitHub Pages.' : 'Manage display preferences, local IndexedDB storage, validated backups, offline caching, and GitHub Pages deployment.'}</p>
       </div>
     </div>
 
     <div class="stack">
       <div class="grid-2">
         <section class="panel stack-sm">
-          <h2 class="section-title">${lang === 'ar' ? 'التفضيلات العامة' : 'Display Preferences'}</h2>
+          <h2 class="section-title">${ar ? 'التفضيلات العامة' : 'Display Preferences'}</h2>
           <div class="field">
-            <label class="field-label" for="pref-lang">${lang === 'ar' ? 'اللغة والاتجاه' : 'Language & Direction'}</label>
+            <label class="field-label" for="pref-lang">${ar ? 'اللغة والاتجاه' : 'Language & Direction'}</label>
             <select id="pref-lang" class="select">
               <option value="ar" ${prefs.lang === 'ar' ? 'selected' : ''}>العربية (RTL)</option>
               <option value="en" ${prefs.lang === 'en' ? 'selected' : ''}>English (LTR)</option>
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="pref-theme">${lang === 'ar' ? 'المظهر' : 'Theme'}</label>
+            <label class="field-label" for="pref-theme">${ar ? 'المظهر' : 'Theme'}</label>
             <select id="pref-theme" class="select">
-              <option value="dark" ${prefs.theme === 'dark' ? 'selected' : ''}>${lang === 'ar' ? 'داكن (هندسي)' : 'Dark (Engineering)'}</option>
-              <option value="light" ${prefs.theme === 'light' ? 'selected' : ''}>${lang === 'ar' ? 'فاتح (مخبري)' : 'Light (Lab)'}</option>
+              <option value="dark" ${prefs.theme === 'dark' ? 'selected' : ''}>${ar ? 'داكن (هندسي)' : 'Dark (Engineering)'}</option>
+              <option value="light" ${prefs.theme === 'light' ? 'selected' : ''}>${ar ? 'فاتح (مخبري)' : 'Light (Lab)'}</option>
             </select>
           </div>
           <div class="field">
             <label class="field-label" for="pref-scale">
-              <span>${lang === 'ar' ? 'حجم الخط' : 'Font Scale'}</span>
+              <span>${ar ? 'حجم الخط' : 'Font Scale'}</span>
               <span class="mono">${Math.round((prefs.fontScale || 1) * 100)}%</span>
             </label>
             <input type="range" id="pref-scale" min="0.9" max="1.2" step="0.05" value="${prefs.fontScale || 1}" />
@@ -164,61 +177,66 @@ export async function renderSettings(container, ctx) {
         </section>
 
         <section class="panel stack-sm">
-          <h2 class="section-title">${lang === 'ar' ? 'التثبيت وحزم العمل دون اتصال' : 'PWA Install & Offline Packs'}</h2>
-          <p class="card-desc">${lang === 'ar'
-            ? 'جميع بياناتك محفوظة في IndexedDB، بينما تُحفظ ملفات التطبيق والصور في Cache Storage عبر Service Worker.'
-            : 'All user records live in IndexedDB, while static code and photos are cached in Cache Storage via Service Worker.'}</p>
+          <h2 class="section-title">${ar ? 'التثبيت وحزم العمل دون اتصال' : 'PWA Install & Offline Packs'}</h2>
+          <p class="card-desc">${ar
+            ? 'جميع بياناتك وملفات PDF المستوردة محفوظة محلياً في IndexedDB، بينما تُحفظ ملفات المنصة وصور المختبر في Cache Storage عبر Service Worker.'
+            : 'All user data and imported PDFs live locally in IndexedDB, while platform code and photos are cached in Cache Storage via Service Worker.'}</p>
           <div class="meta-line">
-            <span>${lang === 'ar' ? 'الملفات الأساسية:' : 'Core files:'} <bdi class="mono">${cacheStats ? cacheStats.coreCount : '—'}</bdi></span>
+            <span>${ar ? 'الملفات الأساسية:' : 'Core files:'} <bdi class="mono">${cacheStats ? cacheStats.coreCount : '—'}</bdi></span>
             <span class="sep">·</span>
-            <span>${lang === 'ar' ? 'صور المختبر:' : 'Media pack:'} <bdi class="mono">${cacheStats ? cacheStats.mediaCount : (packRecord ? packRecord.count : 0)}</bdi>/24</span>
+            <span>${ar ? 'صور المختبر:' : 'Media pack:'} <bdi class="mono">${cacheStats ? cacheStats.mediaCount : (packRecord ? packRecord.count : 0)}</bdi>/24</span>
           </div>
           <div class="row-wrap">
-            <button type="button" class="btn btn-primary" id="btn-install-guide">${lang === 'ar' ? 'تثبيت التطبيق (iPhone / Windows)' : 'Install App (iPhone / Windows)'}</button>
-            <button type="button" class="btn btn-secondary" id="btn-cache-pack">${lang === 'ar' ? 'تنزيل حزمة الصور دون اتصال' : 'Cache Offline Media Pack'}</button>
-            <button type="button" class="btn btn-danger" id="btn-clear-cache">${lang === 'ar' ? 'تحديث الذاكرة المؤقتة' : 'Reset Cache'}</button>
+            <button type="button" class="btn btn-primary" id="btn-install-guide">${ar ? 'تثبيت التطبيق' : 'Install App'}</button>
+            <button type="button" class="btn btn-secondary" id="btn-cache-pack">${ar ? 'تنزيل حزمة الصور' : 'Cache Media Pack'}</button>
+            <button type="button" class="btn btn-danger" id="btn-clear-cache">${ar ? 'تحديث الذاكرة المؤقتة' : 'Reset Cache'}</button>
           </div>
         </section>
       </div>
 
       <section class="panel stack-sm">
-        <h2 class="section-title">${lang === 'ar' ? 'النسخ الاحتياطي والاستعادة (IndexedDB)' : 'Backup & Restore (IndexedDB)'}</h2>
+        <h2 class="section-title">${ar ? 'النسخ الاحتياطي والاستعادة (مع التحقق المسبق)' : 'Backup & Restore (Validated)'}</h2>
         <div class="result-grid">
-          <div class="result-box"><span class="result-label">${lang === 'ar' ? 'المفضلة' : 'Bookmarks'}</span><span class="result-value">${summary.counts.bookmarks || 0}</span></div>
-          <div class="result-box"><span class="result-label">${lang === 'ar' ? 'الملاحظات' : 'Notes'}</span><span class="result-value">${summary.counts.notes || 0}</span></div>
-          <div class="result-box"><span class="result-label">${lang === 'ar' ? 'الدروس المكتملة' : 'Completed Lessons'}</span><span class="result-value">${summary.counts.progress || 0}</span></div>
-          <div class="result-box"><span class="result-label">${lang === 'ar' ? 'الاختبارات' : 'Quiz Attempts'}</span><span class="result-value">${summary.counts.quizResults || 0}</span></div>
+          <div class="result-box"><span class="result-label">${ar ? 'الأقسام المخصصة' : 'Section Overrides'}</span><span class="result-value">${summary.counts.librarySections || 0}</span></div>
+          <div class="result-box"><span class="result-label">${ar ? 'الوثائق / PDF' : 'Docs / PDFs'}</span><span class="result-value">${summary.counts.documents || 0}</span></div>
+          <div class="result-box"><span class="result-label">${ar ? 'المفضلة والإشارات' : 'Bookmarks & Marks'}</span><span class="result-value">${(summary.counts.bookmarks || 0) + (summary.counts.pageBookmarks || 0)}</span></div>
+          <div class="result-box"><span class="result-label">${ar ? 'الملاحظات' : 'Notes'}</span><span class="result-value">${(summary.counts.notes || 0) + (summary.counts.pageNotes || 0)}</span></div>
+          <div class="result-box"><span class="result-label">${ar ? 'سجل القراءة' : 'Reading Progress'}</span><span class="result-value">${summary.counts.readingProgress || 0}</span></div>
+          <div class="result-box"><span class="result-label">${ar ? 'الدروس المكتملة' : 'Completed Lessons'}</span><span class="result-value">${summary.counts.progress || 0}</span></div>
         </div>
-        ${summary.quota ? `<p class="meta-line">${lang === 'ar' ? 'الاستخدام المحلي التقديري:' : 'Estimated local usage:'} <bdi class="mono">${summary.quota.usageKB} KB / ${summary.quota.quotaMB} MB</bdi></p>` : ''}
+        ${summary.quota ? `<p class="meta-line">${ar ? 'الاستخدام المحلي التقديري:' : 'Estimated local usage:'} <bdi class="mono">${summary.quota.usageMB} MB / ${summary.quota.quotaMB} MB</bdi></p>` : ''}
+        <p class="card-desc">${ar
+          ? 'ملاحظة مهمة: تصدير JSON يشمل بيانات الأقسام، المفضلة، الملاحظات، وفهارس القراءة. ملفات PDF الثنائية الكبيرة تبقى داخل IndexedDB على هذا الجهاز ويمكن تحميل كل ملف منها بشكل مستقل من المكتبة.'
+          : 'Note: JSON backups include section definitions, metadata, bookmarks, notes, and reading logs. Binary PDF files remain in local IndexedDB and can be downloaded individually.'}</p>
         <div class="row-wrap">
-          <button type="button" class="btn btn-primary" id="btn-export-backup">${lang === 'ar' ? 'تصدير نسخة احتياطية JSON' : 'Export JSON Backup'}</button>
+          <button type="button" class="btn btn-primary" data-export-scope="all">${ar ? 'تصدير نسخة كاملة' : 'Export Full Backup'}</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-export-scope="library">${ar ? 'تصدير بيانات المكتبة' : 'Export Library'}</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-export-scope="sections">${ar ? 'تصدير الأقسام' : 'Export Sections'}</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-export-scope="bookmarks">${ar ? 'تصدير المفضلة' : 'Export Bookmarks'}</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-export-scope="reading">${ar ? 'تصدير سجل القراءة' : 'Export Reading Log'}</button>
           <label class="btn btn-secondary" style="cursor:pointer;">
-            <span>${lang === 'ar' ? 'استعادة نسخة JSON' : 'Restore JSON Backup'}</span>
+            <span>${ar ? 'استيراد نسخة JSON' : 'Import JSON Backup'}</span>
             <input type="file" id="input-import-backup" accept="application/json" hidden />
           </label>
         </div>
+        <div id="backup-report" class="notice notice-ok" hidden></div>
       </section>
 
       <section class="panel stack-sm">
-        <h2 class="section-title">${lang === 'ar' ? 'دليل النشر على GitHub Pages وحزمة ELECTROFIX' : 'GitHub Pages Deployment & Package'}</h2>
+        <h2 class="section-title">${ar ? 'دليل النشر على GitHub Pages وحول التخزين المحلي' : 'GitHub Pages Deployment & Local Privacy'}</h2>
         <ol class="prose-list">
-          <li>${lang === 'ar' ? 'انقل محتويات مجلد ELECTROFIX (بما فيها index.html وstyle.css وscript.js وmanifest.json وservice-worker.js والمجلدات) إلى مستودع GitHub جديد.' : 'Upload the ELECTROFIX folder contents (index.html, style.css, script.js, manifest.json, service-worker.js, and subfolders) to a GitHub repository.'}</li>
-          <li>${lang === 'ar' ? 'من إعدادات المستودع ← Pages ← اختر الفرع main والمجلد الجذر / (root) ثم Save.' : 'In Repository Settings → Pages → set Branch to main and Folder to / (root), then click Save.'}</li>
-          <li>${lang === 'ar' ? 'تستخدم جميع المسارات صيغة نسبية (./) لذا سيعمل التطبيق داخل المسار https://USERNAME.github.io/REPOSITORY/ دون الحاجة لأي خادم خلفي.' : 'All asset and module imports use relative paths (./), working natively at https://USERNAME.github.io/REPOSITORY/ with zero backend.'}</li>
+          <li>${ar ? 'ارفع محتويات المشروع (بما فيها index.html وstyle.css وscript.js وmanifest.json وservice-worker.js والمجلدات assets وdata وicons وmodules وvendor) إلى مستودع GitHub.' : 'Upload the project files (index.html, style.css, script.js, manifest.json, service-worker.js, and assets, data, icons, modules, vendor folders) to GitHub.'}</li>
+          <li>${ar ? 'من إعدادات المستودع ← Pages ← اختر الفرع main والمجلد الجذر / (root) ثم Save.' : 'In Repository Settings → Pages → set Branch to main and Folder to / (root), then click Save.'}</li>
+          <li>${ar ? 'تستخدم جميع الوحدات وPDF.js مسارات نسبية (./) لذا تعمل المنصة مباشرة دون خادم خلفي أو npm أو مفاتيح API.' : 'All modules and self-hosted PDF.js use relative paths (./), working natively without any backend, npm runtime, or API keys.'}</li>
         </ol>
-        <div class="meta-line">
-          <span>${lang === 'ar'
-            ? 'يعمل التطبيق مباشرة من الملفات الثابتة دون npm أو خادم خلفي أو مفاتيح API.'
-            : 'Runs directly from static files with zero npm build, backend, or API keys.'}</span>
-        </div>
       </section>
 
       <section class="notice ${validation?.ok ? 'notice-ok' : 'notice-warn'}">
         <span class="notice-title">${validation?.ok
-          ? (lang === 'ar' ? 'فحص سلامة البيانات والروابط الداخلية: سليم' : 'Internal Data & Cross-Link Integrity Check: Passed')
-          : (lang === 'ar' ? 'ملاحظات سلامة البيانات' : 'Data Integrity Notices')}</span>
+          ? (ar ? 'فحص سلامة البيانات والروابط الداخلية: سليم' : 'Internal Data & Cross-Link Integrity Check: Passed')
+          : (ar ? 'ملاحظات سلامة البيانات' : 'Data Integrity Notices')}</span>
         <span>${validation?.ok
-          ? (lang === 'ar' ? 'جميع المعرّفات فريدة، وجميع الروابط المتقاطعة بين الدروس والمكونات والأدوات والأعطال مطابقة.' : 'All IDs are unique and every lesson, component, tool, and fault cross-link resolved cleanly.')
+          ? (ar ? 'جميع المعرّفات فريدة، وجميع الروابط المتقاطعة بين الدروس والمكونات والأدوات والأعطال مطابقة.' : 'All IDs are unique and every lesson, component, tool, and fault cross-link resolved cleanly.')
           : escapeHtml((validation?.issues || []).join(' · '))}</span>
       </section>
     </div>
@@ -242,32 +260,82 @@ export async function renderSettings(container, ctx) {
     const res = await sendSwMessage({ type: 'CACHE_MEDIA_PACK' });
     if (res && res.ok) {
       await idbPut('offlinePacks', { id: 'media-hd', count: res.count, total: res.total, updatedAt: Date.now() });
-      showToast(lang === 'ar' ? `تم حفظ ${res.count} من ${res.total} صور للعمل دون اتصال.` : `Cached ${res.count}/${res.total} media assets offline.`, 'ok');
+      showToast(ar ? `تم حفظ ${res.count} من ${res.total} صور للعمل دون اتصال.` : `Cached ${res.count}/${res.total} media assets offline.`, 'ok');
       renderSettings(container, ctx);
     } else {
-      showToast(lang === 'ar' ? 'تعذّر الوصول إلى Service Worker حالياً (جرّب بعد تحديث الصفحة).' : 'Service worker not active yet — reload and try again.', 'warn');
+      showToast(ar ? 'تعذّر الوصول إلى Service Worker حالياً.' : 'Service worker not active yet — reload and try again.', 'warn');
     }
   });
   container.querySelector('#btn-clear-cache')?.addEventListener('click', async () => {
     await sendSwMessage({ type: 'CLEAR_CACHE' });
-    showToast(lang === 'ar' ? 'تم مسح الذاكرة المؤقتة؛ سيتم إعادة البناء عند التحديث.' : 'Cache cleared; will refresh on reload.', 'ok');
+    showToast(ar ? 'تم مسح الذاكرة المؤقتة؛ سيتم إعادة البناء عند التحديث.' : 'Cache cleared; will refresh on reload.', 'ok');
   });
-  container.querySelector('#btn-export-backup')?.addEventListener('click', async () => {
-    const data = await exportAllData();
-    downloadJson(`electrofix-backup-${new Date().toISOString().slice(0, 10)}.json`, data);
-    showToast(lang === 'ar' ? 'تم تصدير النسخة الاحتياطية بنجاح.' : 'Backup exported.', 'ok');
+
+  container.querySelectorAll('[data-export-scope]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const scope = btn.getAttribute('data-export-scope');
+      const data = await exportAllData(scope);
+      downloadJson(`electrofix-${scope}-${new Date().toISOString().slice(0, 10)}.json`, data);
+      showToast(ar ? 'تم تصدير النسخة الاحتياطية بنجاح.' : 'Backup exported successfully.', 'ok');
+    });
   });
+
   container.querySelector('#input-import-backup')?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = '';
     try {
       const payload = await readJsonFile(file);
-      await importAllData(payload);
-      const next = await getSettings();
-      onPrefsChange(next);
-      showToast(lang === 'ar' ? 'تمت استعادة البيانات من النسخة الاحتياطية.' : 'Backup restored successfully.', 'ok');
+      const check = validateBackupPayload(payload);
+      if (!check.valid) {
+        openModal(
+          ar ? 'ملف نسخة احتياطية غير صالح' : 'Invalid Backup File',
+          `<div class="stack-sm">
+            <p class="card-desc">${escapeHtml(check.errors.join(' · '))}</p>
+            <div class="row-wrap" style="justify-content:flex-end;">
+              <button type="button" class="btn btn-primary" id="bk-ok">${ar ? 'إغلاق' : 'Close'}</button>
+            </div>
+          </div>`,
+          (mr, close) => mr.querySelector('#bk-ok')?.addEventListener('click', close)
+        );
+        return;
+      }
+
+      const rowsHtml = Object.entries(check.summary).map(([k, v]) => `<li><span class="mono">${escapeHtml(k)}</span>: <strong class="mono">${v}</strong></li>`).join('');
+      openModal(
+        ar ? 'تأكيد استيراد النسخة الاحتياطية' : 'Confirm Backup Import',
+        `<div class="stack-sm">
+          <p class="card-desc">${ar
+            ? `تم التحقق من سلامة الملف (${check.totalRecords} سجل). اختر طريقة الاستيراد دون فقدان بياناتك الحالية إلا إذا اخترت الاستبدال الكامل:`
+            : `Backup file verified (${check.totalRecords} records). Choose Merge to keep existing records, or Replace to overwrite matching stores:`}</p>
+          <ul class="prose-list">${rowsHtml}</ul>
+          <div class="row-wrap" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-ghost" id="bk-cancel">${ar ? 'إلغاء' : 'Cancel'}</button>
+            <button type="button" class="btn btn-primary" id="bk-merge">${ar ? 'دمج مع البيانات الحالية' : 'Merge Safely'}</button>
+            <button type="button" class="btn btn-danger" id="bk-replace">${ar ? 'استبدال السجلات' : 'Replace Existing'}</button>
+          </div>
+        </div>`,
+        (mr, close) => {
+          const runImport = async (mode) => {
+            const report = await importAllData(payload, mode);
+            close();
+            const next = await getSettings();
+            onPrefsChange(next);
+            const reportEl = container.querySelector('#backup-report');
+            if (reportEl) {
+              const summaryText = Object.entries(report.imported).map(([k, v]) => `${k}: ${v}`).join(' · ');
+              reportEl.hidden = false;
+              reportEl.innerHTML = `<span class="notice-title">${ar ? 'تقرير نتيجة الاستيراد' : 'Import Report'} (${mode})</span><span>${escapeHtml(summaryText)}</span>`;
+            }
+            showToast(ar ? 'اكتمل استيراد النسخة الاحتياطية.' : 'Backup import completed.', 'ok');
+          };
+          mr.querySelector('#bk-cancel')?.addEventListener('click', close);
+          mr.querySelector('#bk-merge')?.addEventListener('click', () => runImport('merge'));
+          mr.querySelector('#bk-replace')?.addEventListener('click', () => runImport('replace'));
+        }
+      );
     } catch {
-      showToast(lang === 'ar' ? 'ملف النسخة الاحتياطية غير صالح.' : 'Invalid backup JSON file.', 'error');
+      showToast(ar ? 'تعذّر قراءة ملف JSON.' : 'Could not parse JSON backup file.', 'error');
     }
   });
 }

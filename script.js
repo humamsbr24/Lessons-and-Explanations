@@ -1,6 +1,6 @@
 /* ==========================================================================
    ELECTROFIX — Single Application Entry Point
-   Coordinates initialization, ES module routing, PWA lifecycle, and errors.
+   Coordinates initialization, ES module routing, reader mode, PWA lifecycle.
    ========================================================================== */
 import { COMPONENTS } from './data/components.js';
 import { DEVICES } from './data/devices.js';
@@ -13,7 +13,7 @@ import { SCHEMATICS_CATALOG } from './data/references.js';
 import { validateDatasets, showToast } from './modules/utils.js';
 import { initStorage, saveSettings } from './modules/storage.js';
 import { applyPreferences, captureInstallPrompt, renderSettings } from './modules/settings.js';
-import { initNavigation, parseHash, renderSidebarNav, highlightActiveLinks } from './modules/navigation.js';
+import { initNavigation, parseHash, renderSidebarNav, highlightActiveLinks, setSidebarCollapsed } from './modules/navigation.js';
 import { renderDashboard } from './modules/dashboard.js';
 import { renderEncyclopedia } from './modules/encyclopedia.js';
 import { renderComponents } from './modules/components-library.js';
@@ -29,14 +29,31 @@ import { renderBookmarks } from './modules/bookmarks.js';
 import { renderNotes } from './modules/notes.js';
 import { renderProgress } from './modules/progress.js';
 import { renderLibrary } from './modules/library.js';
+import { destroyActiveReader } from './modules/pdf-viewer.js';
+import { getAllSections } from './modules/library-manager.js';
+import { getAllDocuments } from './modules/document-manager.js';
 
 let appState = {
-  prefs: { lang: 'ar', theme: 'dark', fontScale: 1 },
+  prefs: { lang: 'ar', theme: 'dark', fontScale: 1, sidebarCollapsed: false },
   validation: { ok: true, issues: [] }
 };
 
-function sidebarCounts() {
+async function sidebarCounts() {
+  let sectionCount = 6;
+  let docCount = 6;
+  try {
+    const [sections, docs] = await Promise.all([
+      getAllSections({ includeHidden: false }),
+      getAllDocuments()
+    ]);
+    sectionCount = sections.length;
+    docCount = docs.length;
+  } catch {
+    // Fallback gracefully to built-in counts
+  }
   return {
+    library: docCount,
+    sections: sectionCount,
     components: COMPONENTS.length,
     devices: DEVICES.length,
     tools: TOOLS.length,
@@ -50,16 +67,23 @@ function sidebarCounts() {
 
 async function renderCurrentRoute(parsed = parseHash()) {
   const root = document.getElementById('view-root');
+  const main = document.getElementById('main-view');
   if (!root) return;
-  const { route, param, query } = parsed;
+  const { route, param, query, params } = parsed;
   const lang = appState.prefs.lang;
 
+  const isReaderRoute = route === 'library' && typeof param === 'string' && param.startsWith('doc/');
+  if (!isReaderRoute) destroyActiveReader();
+  if (main) main.classList.toggle('is-reader-view', isReaderRoute);
+
   highlightActiveLinks(route);
-  renderSidebarNav(lang, sidebarCounts());
+  const counts = await sidebarCounts();
+  renderSidebarNav(lang, counts);
 
   try {
     switch (route) {
-      case 'library': await renderLibrary(root, { lang, param }); break;
+      case 'library': await renderLibrary(root, { lang, param, query: params }); break;
+      case 'sections': await renderLibrary(root, { lang, param: 'manage', sectionMode: true }); break;
       case 'dashboard': await renderDashboard(root, { lang }); break;
       case 'fundamentals': await renderEncyclopedia(root, { lang, domain: 'fundamentals' }); break;
       case 'power': await renderEncyclopedia(root, { lang, domain: 'power' }); break;
@@ -72,7 +96,7 @@ async function renderCurrentRoute(parsed = parseHash()) {
       case 'lab': renderInteractiveLab(root, { lang, param }); break;
       case 'schematics': renderSchematics(root, { lang, param }); break;
       case 'academy': await renderAcademy(root, { lang, param }); break;
-      case 'search': renderSearch(root, { lang, query }); break;
+      case 'search': await renderSearch(root, { lang, query }); break;
       case 'glossary': renderGlossary(root, { lang }); break;
       case 'bookmarks': await renderBookmarks(root, { lang }); break;
       case 'notes': await renderNotes(root, { lang }); break;
@@ -150,6 +174,12 @@ function bindShellControls() {
     const nextTheme = appState.prefs.theme === 'dark' ? 'light' : 'dark';
     appState.prefs = await saveSettings({ theme: nextTheme });
     applyPreferences(appState.prefs);
+  });
+
+  document.getElementById('sidebar-collapse-btn')?.addEventListener('click', async () => {
+    const nextCollapsed = !appState.prefs.sidebarCollapsed;
+    appState.prefs = await saveSettings({ sidebarCollapsed: nextCollapsed });
+    setSidebarCollapsed(nextCollapsed);
   });
 
   window.addEventListener('online', () => {

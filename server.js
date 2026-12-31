@@ -20,7 +20,7 @@ const PUBLIC_FILES = new Map([
   ['/service-worker.js', 'service-worker.js']
 ]);
 
-const PUBLIC_DIRS = ['assets', 'data', 'icons', 'modules'];
+const PUBLIC_DIRS = ['assets', 'data', 'icons', 'modules', 'vendor'];
 
 // Serve known root entry files explicitly (avoid exposing server/package files).
 for (const [route, file] of PUBLIC_FILES.entries()) {
