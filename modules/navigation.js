@@ -59,10 +59,30 @@ export function renderSidebarNav(lang, counts = {}) {
   `).join('');
 }
 
+export function renderMobileBottomNav(lang) {
+  const nav = document.getElementById('mobile-bottom-nav');
+  if (!nav) return;
+  const current = parseHash().route;
+  const ar = lang === 'ar';
+  const items = [
+    { route: 'dashboard', icon: 'dashboard', label: ar ? 'الرئيسية' : 'Home' },
+    { route: 'library', icon: 'library', label: ar ? 'المكتبة' : 'Library' },
+    { route: 'academy', icon: 'academy', label: ar ? 'الأكاديمية' : 'Academy' },
+    { route: 'components', icon: 'components', label: ar ? 'المكونات' : 'Parts' },
+    { route: 'diagnostics', icon: 'diagnostics', label: ar ? 'التشخيص' : 'Diag' }
+  ];
+  nav.innerHTML = items.map((item) => `
+    <a href="#${item.route}" class="bottom-nav-link ${current === item.route ? 'is-active' : ''}" data-route="${item.route}">
+      ${icon(item.icon, 20)}
+      <span class="bottom-nav-label">${escapeHtml(item.label)}</span>
+    </a>
+  `).join('');
+}
+
 export function highlightActiveLinks(route) {
   document.querySelectorAll('[data-route]').forEach((el) => {
     const isMatch = el.getAttribute('data-route') === route;
-    if (el.classList.contains('topnav-link') || el.classList.contains('sidenav-link')) {
+    if (el.classList.contains('topnav-link') || el.classList.contains('sidenav-link') || el.classList.contains('bottom-nav-link')) {
       el.classList.toggle('is-active', isMatch);
     }
   });

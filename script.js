@@ -13,7 +13,7 @@ import { SCHEMATICS_CATALOG } from './data/references.js';
 import { validateDatasets, showToast, escapeHtml } from './modules/utils.js';
 import { initStorage, saveSettings } from './modules/storage.js';
 import { applyPreferences, captureInstallPrompt, renderSettings } from './modules/settings.js';
-import { initNavigation, parseHash, renderSidebarNav, highlightActiveLinks, setSidebarCollapsed } from './modules/navigation.js';
+import { initNavigation, parseHash, renderSidebarNav, renderMobileBottomNav, highlightActiveLinks, setSidebarCollapsed } from './modules/navigation.js';
 import { renderDashboard } from './modules/dashboard.js';
 import { renderEncyclopedia } from './modules/encyclopedia.js';
 import { renderComponents } from './modules/components-library.js';
@@ -82,13 +82,19 @@ async function renderCurrentRoute(parsed = parseHash()) {
   const { route, param, query, params } = parsed;
   const lang = appState.prefs.lang;
 
+  const shell = document.getElementById('app-shell');
   const isReaderRoute = route === 'library' && typeof param === 'string' && param.startsWith('doc/');
   if (!isReaderRoute) destroyActiveReader();
   if (main) main.classList.toggle('is-reader-view', isReaderRoute);
+  if (shell) {
+    shell.classList.toggle('is-reader-active', isReaderRoute);
+    if (!isReaderRoute) shell.classList.remove('is-focus-reading');
+  }
 
   highlightActiveLinks(route);
   const counts = await sidebarCounts();
   renderSidebarNav(lang, counts);
+  renderMobileBottomNav(lang);
 
   try {
     switch (route) {

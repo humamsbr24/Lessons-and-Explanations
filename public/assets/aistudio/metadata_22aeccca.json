@@ -1,0 +1,6 @@
+{
+  "name": "ELECTROFIX — Electronics Repair & Digital Library",
+  "description": "Bilingual (Arabic/English) offline-first technical encyclopedia, Digital Library (347 WebP pages + local PDF.js reader), interactive circuit lab, 23 engineering calculators, and fault diagnostics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

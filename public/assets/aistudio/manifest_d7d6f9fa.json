@@ -1,0 +1,35 @@
+{
+  "id": "./",
+  "name": "ELECTROFIX — Electronics Repair Academy",
+  "short_name": "ELECTROFIX",
+  "description": "Professional bilingual (Arabic/English) offline-first electronics repair and engineering academy with interactive lab, 23 engineering calculators, diagnostics, and schematics.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090F17",
+  "theme_color": "#090F17",
+  "lang": "ar",
+  "dir": "rtl",
+  "categories": ["education", "utilities", "productivity"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
